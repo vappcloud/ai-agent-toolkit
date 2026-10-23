@@ -6,6 +6,8 @@ const SERVER = { name: "vappcloud-vappctl", version: "0.1.0" };
 const VAPPCTL = process.env.VAPPCTL_BIN || "vappctl";
 const TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_TIMEOUT_MS, 30_000, 100, 120_000);
 const OUTPUT_LIMIT = boundedInteger(process.env.VAPPCLOUD_MCP_OUTPUT_LIMIT, 1_048_576, 1024, 8_388_608);
+const ELICITATION_TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_ELICITATION_TIMEOUT_MS, 60_000, 100, 300_000);
+const targetSchema = { type: "string", minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" };
 
 const tools = [
   define("cli_version", "Show the installed public vappctl CLI version.", {}, ["--version"], { raw: true }),
@@ -22,6 +24,22 @@ const tools = [
     { app_id: { type: "integer", minimum: 1, description: "Marketplace application ID" } },
     ({ app_id }) => ["marketplace", "inspect", String(app_id)],
   ),
+  defineMutation("app_pause", "Pause one running application.", { app: targetSchema },
+    ({ app }) => ["pause", app], ({ app }) => `Pause application '${app}'? Running processes will be frozen until resumed.`,
+    ({ app }) => ["inspect", app, "--format", "json"], /paused/i),
+  defineMutation("app_unpause", "Resume one paused application.", { app: targetSchema },
+    ({ app }) => ["unpause", app], ({ app }) => `Resume application '${app}'? Its processes will continue running.`,
+    ({ app }) => ["inspect", app, "--format", "json"], /running/i),
+  defineMutation("vmm_start", "Start one local virtual machine.", { vmm_id: targetSchema },
+    ({ vmm_id }) => ["vmm", "start", vmm_id], ({ vmm_id }) => `Start VMM '${vmm_id}'? This may consume compute and start workloads.`,
+    ({ vmm_id }) => ["vmm", "status", vmm_id, "--format", "json"], /running|started/i),
+  defineMutation("vmm_stop", "Stop one local virtual machine.", { vmm_id: targetSchema },
+    ({ vmm_id }) => ["vmm", "stop", vmm_id], ({ vmm_id }) => `Stop VMM '${vmm_id}'? Workloads in it will become unavailable until restarted.`,
+    ({ vmm_id }) => ["vmm", "status", vmm_id, "--format", "json"], /stopped|stopping/i),
+  defineMutation("vpn_up", "Enable the local vAppCloud VPN routes.", {}, ["vpn", "up"],
+    () => "Enable vAppCloud VPN routes on this host? Network routing will change until disabled.", () => ["vpn", "status", "--format", "json"], /up|enabled|installed/i),
+  defineMutation("vpn_down", "Disable the local vAppCloud VPN routes.", {}, ["vpn", "down"],
+    () => "Disable vAppCloud VPN routes on this host? Active overlay connectivity may be interrupted.", () => ["vpn", "status", "--format", "json"], /down|disabled|not installed/i),
 ];
 
 function boundedInteger(value, fallback, minimum, maximum) {
@@ -42,7 +60,21 @@ function define(name, description, properties, argv, options = {}) {
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     argv,
     raw: options.raw === true,
+    mutation: options.mutation,
   };
+}
+
+function defineMutation(name, description, properties, argv, message, readback, expected) {
+  const definition = define(name, description, properties, argv, {
+    mutation: { message, readback, expected },
+  });
+  definition.annotations = {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  };
+  return definition;
 }
 
 function validateInput(definition, input) {
@@ -61,32 +93,59 @@ function validateInput(definition, input) {
     if (schema.type === "integer" && (!Number.isSafeInteger(input[key]) || input[key] < (schema.minimum ?? 0))) {
       throw new Error(`${key} must be an integer >= ${schema.minimum ?? 0}`);
     }
+    if (schema.type === "string" && (typeof input[key] !== "string"
+      || input[key].length < (schema.minLength ?? 0)
+      || input[key].length > (schema.maxLength ?? Number.MAX_SAFE_INTEGER)
+      || input[key].includes("\0")
+      || (schema.pattern && !(new RegExp(schema.pattern).test(input[key]))))) {
+      throw new Error(`${key} must be a string between ${schema.minLength ?? 0} and ${schema.maxLength ?? "unbounded"} characters`);
+    }
   }
 }
 
-async function runVappctl(argv, raw) {
+async function runVappctl(argv, raw, signal) {
   const args = raw ? argv : ["--output", "json", ...argv];
   return new Promise((resolve, reject) => {
     const child = spawn(VAPPCTL, args, {
       env: process.env,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
+      detached: process.platform !== "win32",
     });
     let stdout = "";
     let stderr = "";
     let settled = false;
+    let failureReason;
+    let killTimer;
+    let finalTimer;
     const finish = (callback) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(killTimer);
+      clearTimeout(finalTimer);
+      signal?.removeEventListener("abort", abort);
       callback();
     };
-    const terminate = (message) => {
-      child.kill("SIGTERM");
-      const force = setTimeout(() => child.kill("SIGKILL"), 1000);
-      force.unref();
-      finish(() => reject(new Error(message)));
+    const kill = (kind) => {
+      try {
+        if (process.platform === "win32") child.kill(kind);
+        else process.kill(-child.pid, kind);
+      } catch {
+        try { child.kill(kind); } catch { /* already exited */ }
+      }
     };
+    const terminate = (message) => {
+      if (failureReason || settled) return;
+      failureReason = message;
+      kill("SIGTERM");
+      killTimer = setTimeout(() => kill("SIGKILL"), 500);
+      finalTimer = setTimeout(() => finish(() => reject(new Error(`${message}; process exit unconfirmed`))), 1500);
+      killTimer.unref();
+      finalTimer.unref();
+    };
+    const abort = () => terminate("vappctl call cancelled by client");
+    signal?.addEventListener("abort", abort, { once: true });
     const append = (current, chunk, stream) => {
       const next = current + chunk;
       if (Buffer.byteLength(next, "utf8") > OUTPUT_LIMIT) {
@@ -106,6 +165,10 @@ async function runVappctl(argv, raw) {
         : `could not start vappctl: ${error.message}`,
     ))));
     child.on("close", (code) => finish(() => {
+      if (failureReason) {
+        reject(new Error(failureReason));
+        return;
+      }
       const output = stdout.trim();
       const detail = stderr.trim();
       if (code !== 0) {
@@ -125,17 +188,103 @@ async function runVappctl(argv, raw) {
   });
 }
 
-async function callTool(name, input) {
+async function callTool(name, input, signal, requestId) {
   const definition = tools.find((candidate) => candidate.name === name);
   if (!definition) throw new Error(`unknown tool: ${name}`);
   validateInput(definition, input ?? {});
   const argv = typeof definition.argv === "function" ? definition.argv(input) : definition.argv;
-  const result = await runVappctl(argv, definition.raw);
+  if (definition.mutation) {
+    await requireUserConfirmation(definition.mutation.message(input ?? {}), signal, requestId);
+    await requireCompatibleVappctl(signal);
+  }
+  let result;
+  let commandError;
+  try {
+    result = await runVappctl(argv, definition.raw, signal);
+  } catch (error) {
+    if (!definition.mutation) throw error;
+    commandError = error instanceof Error ? error.message : String(error);
+  }
+  let observed;
+  let verificationError;
+  if (definition.mutation) {
+    try {
+      observed = await runVappctl(definition.mutation.readback(input ?? {}), false, signal);
+    } catch (error) {
+      verificationError = error instanceof Error ? error.message : String(error);
+    }
+  }
+  const verified = definition.mutation
+    ? !verificationError && definition.mutation.expected.test(JSON.stringify(observed ?? {}))
+    : undefined;
+  const structured = definition.mutation
+    ? { mutation: result, commandError, observed, verified, verificationError: verificationError ?? (verified ? undefined : "read-back did not show the expected target state") }
+    : { result };
   return {
-    content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-    structuredContent: { result },
+    content: [{ type: "text", text: JSON.stringify(structured, null, 2) }],
+    structuredContent: structured,
     isError: false,
   };
+}
+
+let compatibleVersion;
+async function requireCompatibleVappctl(signal) {
+  if (compatibleVersion) return;
+  const result = await runVappctl(["--version"], true, signal);
+  const match = /vappctl\s+(\d+)\.(\d+)\.(\d+)/i.exec(result.output ?? "");
+  if (!match) throw new Error("write denied: cannot parse vappctl version (requires >= 1.0.16)");
+  const [major, minor, patch] = match.slice(1).map(Number);
+  if (major < 1 || (major === 1 && minor === 0 && patch < 16)) {
+    throw new Error(`write denied: vappctl ${major}.${minor}.${patch} is older than 1.0.16`);
+  }
+  compatibleVersion = `${major}.${minor}.${patch}`;
+}
+
+let clientCapabilities = {};
+let nextServerRequestId = 1;
+const pendingServerRequests = new Map();
+const activeToolCalls = new Map();
+
+async function requireUserConfirmation(message, signal, requestId) {
+  if (!clientCapabilities.elicitation) {
+    throw new Error("write denied: MCP client does not support user elicitation");
+  }
+  const id = `elicitation-${nextServerRequestId++}`;
+  const response = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingServerRequests.delete(id);
+      reject(new Error("write denied: user confirmation timed out"));
+    }, ELICITATION_TIMEOUT_MS);
+    pendingServerRequests.set(id, {
+      requestId,
+      resolve: (value) => { clearTimeout(timer); resolve(value); },
+      reject: (error) => { clearTimeout(timer); reject(error); },
+    });
+    signal?.addEventListener("abort", () => {
+      if (!pendingServerRequests.has(id)) return;
+      pendingServerRequests.delete(id);
+      clearTimeout(timer);
+      reject(new Error("write denied: tool call cancelled by client"));
+    }, { once: true });
+  });
+  write({
+    jsonrpc: "2.0",
+    id,
+    method: "elicitation/create",
+    params: {
+      message: `${message} Confirm the target and impact before continuing.`,
+      requestedSchema: {
+        type: "object",
+        properties: { confirm: { type: "boolean", title: "I approve this exact change" } },
+        required: ["confirm"],
+        additionalProperties: false,
+      },
+    },
+  });
+  const result = await response;
+  if (result?.action !== "accept" || result?.content?.confirm !== true) {
+    throw new Error(`write denied: user ${result?.action ?? "did not confirm"}`);
+  }
 }
 
 function write(message) {
@@ -149,6 +298,7 @@ function errorResponse(id, code, message) {
 async function handle(message) {
   if (message.method === "notifications/initialized") return;
   if (message.method === "initialize") {
+    clientCapabilities = message.params?.capabilities ?? {};
     write({ jsonrpc: "2.0", id: message.id, result: {
       protocolVersion: "2025-06-18",
       capabilities: { tools: { listChanged: false } },
@@ -162,19 +312,27 @@ async function handle(message) {
   }
   if (message.method === "tools/list") {
     write({ jsonrpc: "2.0", id: message.id, result: {
-      tools: tools.map(({ argv, raw, ...definition }) => definition),
+      tools: tools.map(({ argv, raw, mutation, ...definition }) => definition),
     } });
     return;
   }
   if (message.method === "tools/call") {
+    const controller = new AbortController();
+    activeToolCalls.set(message.id, controller);
     try {
-      write({ jsonrpc: "2.0", id: message.id, result: await callTool(message.params?.name, message.params?.arguments) });
+      write({ jsonrpc: "2.0", id: message.id, result: await callTool(message.params?.name, message.params?.arguments, controller.signal, message.id) });
     } catch (error) {
       write({ jsonrpc: "2.0", id: message.id, result: {
         content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }],
         isError: true,
       } });
+    } finally {
+      activeToolCalls.delete(message.id);
     }
+    return;
+  }
+  if (message.method === "notifications/cancelled") {
+    activeToolCalls.get(message.params?.requestId)?.abort();
     return;
   }
   if (message.id !== undefined) errorResponse(message.id, -32601, `method not found: ${message.method}`);
@@ -195,6 +353,19 @@ process.stdin.on("data", (chunk) => {
       errorResponse(null, -32700, "parse error");
       continue;
     }
+    if (message.method === undefined && message.id !== undefined && pendingServerRequests.has(message.id)) {
+      const pending = pendingServerRequests.get(message.id);
+      pendingServerRequests.delete(message.id);
+      if (message.error) pending.reject(new Error(`elicitation failed: ${message.error.message ?? "client error"}`));
+      else pending.resolve(message.result);
+      continue;
+    }
     void handle(message).catch((error) => errorResponse(message.id ?? null, -32603, error.message));
   }
+});
+
+process.stdin.on("end", () => {
+  for (const controller of activeToolCalls.values()) controller.abort();
+  for (const pending of pendingServerRequests.values()) pending.reject(new Error("client disconnected"));
+  pendingServerRequests.clear();
 });

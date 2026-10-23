@@ -5,7 +5,8 @@
   "description": "Public Codex and Claude Code plugin for vAppCloud",
   "type": "module",
   "scripts": {
-    "test": "node scripts/verify.mjs"
+    "test": "node scripts/verify.mjs",
+    "doctor": "node scripts/preflight.mjs"
   },
   "engines": {
     "node": ">=18"

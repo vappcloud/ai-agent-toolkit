@@ -1,0 +1,199 @@
+#!/usr/bin/env node
+
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline/promises";
+import { stdin, stdout } from "node:process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const vappctl = process.env.VAPPCTL_BIN || "vappctl";
+const args = new Set(process.argv.slice(2));
+const json = args.has("--json");
+const startRuntime = args.has("--start-runtime");
+const enableVpn = args.has("--enable-vpn");
+const writeArg = process.argv.find((value) => value.startsWith("--write-check="));
+const writeTarget = writeArg?.slice("--write-check=".length);
+const results = [];
+
+function record(name, status, detail) {
+  results.push({ name, status, detail });
+  if (!json) console.log(`${status.padEnd(5)} ${name}: ${detail}`);
+}
+
+async function command(command, commandArgs, timeout = 30_000) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, commandArgs, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    let output = "";
+    let error = "";
+    const timer = setTimeout(() => { child.kill("SIGTERM"); reject(new Error(`timed out after ${timeout}ms`)); }, timeout);
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => { output += chunk; });
+    child.stderr.on("data", (chunk) => { error += chunk; });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(output.trim());
+      else reject(new Error(error.trim() || `exited ${code}`));
+    });
+  });
+}
+
+async function vapp(commandArgs, raw = false) {
+  const output = await command(vappctl, raw ? commandArgs : ["--output", "json", ...commandArgs]);
+  if (raw) return output;
+  try { return JSON.parse(output); } catch { return { output }; }
+}
+
+async function launchRuntime() {
+  const testStarter = process.env.NODE_ENV === "test" && process.env.VAPPCLOUD_PREFLIGHT_TEST_STARTER;
+  if (testStarter) return command(testStarter, []);
+  let executable;
+  let launchArgs;
+  if (process.platform === "darwin") [executable, launchArgs] = ["open", ["-a", "vapp-agent"]];
+  else if (process.platform === "win32") [executable, launchArgs] = ["powershell.exe", ["-NoProfile", "-Command", "Start-Process 'vapp-agent'"]];
+  else [executable, launchArgs] = ["vappd", []];
+  const child = spawn(executable, launchArgs, { detached: true, stdio: "ignore", windowsHide: true });
+  child.unref();
+}
+
+function mcpSession(confirm) {
+  const child = spawn(process.execPath, [join(root, "mcp", "server.mjs")], {
+    env: { ...process.env, VAPPCTL_BIN: vappctl },
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  const pending = new Map();
+  let buffer = "";
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => {
+    buffer += chunk;
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const message = JSON.parse(line);
+      if (message.method === "elicitation/create") {
+        void confirm(message.params).then((approved) => {
+          child.stdin.write(`${JSON.stringify({
+            jsonrpc: "2.0", id: message.id,
+            result: approved ? { action: "accept", content: { confirm: true } } : { action: "decline" },
+          })}\n`);
+        });
+      } else {
+        pending.get(message.id)?.(message);
+        pending.delete(message.id);
+      }
+    }
+  });
+  let id = 0;
+  return {
+    request(method, params) {
+      id += 1;
+      return new Promise((resolve) => {
+        pending.set(id, resolve);
+        child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+      });
+    },
+    close() { child.kill(); },
+  };
+}
+
+async function askUser(params) {
+  if (process.env.NODE_ENV === "test") return process.env.VAPPCLOUD_PREFLIGHT_TEST_CONFIRM === "yes";
+  if (!stdin.isTTY || !stdout.isTTY) return false;
+  const prompt = createInterface({ input: stdin, output: stdout });
+  try {
+    const answer = await prompt.question(`${params.message}\nType yes to approve: `);
+    return answer.trim().toLowerCase() === "yes";
+  } finally { prompt.close(); }
+}
+
+async function main() {
+  try {
+    const version = await vapp(["--version"], true);
+    record("vappctl", "PASS", version);
+  } catch (error) {
+    record("vappctl", "FAIL", error.message);
+    return finish(1);
+  }
+
+  try {
+    await vapp(["status"]);
+    record("runtime", "PASS", "Node Controller reachable");
+  } catch (error) {
+    if (!startRuntime) {
+      record("runtime", "FAIL", `${error.message}; rerun with --start-runtime`);
+      return finish(1);
+    }
+    try {
+      await launchRuntime();
+      record("runtime-start", "PASS", "supported platform launcher invoked");
+      await new Promise((resolve) => setTimeout(resolve, process.env.NODE_ENV === "test" ? 10 : 2000));
+      await vapp(["status"]);
+      record("runtime", "PASS", "Node Controller reachable after start");
+    } catch (startError) {
+      record("runtime", "FAIL", `start failed: ${startError.message}`);
+      return finish(1);
+    }
+  }
+
+  try {
+    await vapp(["auth", "status"]);
+    record("api-auth", "PASS", "managed API authentication reachable");
+  } catch (error) {
+    record("api-auth", "WARN", `managed auth unavailable or Standalone: ${error.message}`);
+  }
+
+  try {
+    await vapp(["vpn", "status"]);
+    record("vpn", "PASS", "VPN status reachable");
+  } catch (error) {
+    record("vpn", "WARN", error.message);
+  }
+
+  const client = mcpSession(askUser);
+  try {
+    const initialized = await client.request("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: { elicitation: {} },
+      clientInfo: { name: "ai-agent-toolkit-preflight", version: "0.1.0" },
+    });
+    if (initialized.error) throw new Error(initialized.error.message);
+    record("mcp-handshake", "PASS", initialized.result.serverInfo.name);
+    const read = await client.request("tools/call", { name: "device_status", arguments: {} });
+    if (read.result?.isError) throw new Error(read.result.content[0].text);
+    record("mcp-read", "PASS", "device_status completed");
+
+    if (enableVpn) {
+      const vpn = await client.request("tools/call", { name: "vpn_up", arguments: {} });
+      if (vpn.result?.isError) throw new Error(vpn.result.content[0].text);
+      if (!vpn.result?.structuredContent?.verified) throw new Error(vpn.result?.structuredContent?.verificationError ?? "VPN write not verified");
+      record("mcp-vpn-write", "PASS", "vpn_up completed with status read-back");
+    }
+    if (writeTarget) {
+      if (!writeTarget.startsWith("app:")) throw new Error("--write-check must be app:<id-or-name>");
+      const app = writeTarget.slice(4);
+      const pause = await client.request("tools/call", { name: "app_pause", arguments: { app } });
+      if (pause.result?.isError) throw new Error(pause.result.content[0].text);
+      if (!pause.result?.structuredContent?.verified) throw new Error(pause.result?.structuredContent?.verificationError ?? "pause not verified");
+      record("mcp-write", "PASS", `paused ${app} with read-back`);
+      const resume = await client.request("tools/call", { name: "app_unpause", arguments: { app } });
+      if (resume.result?.isError) throw new Error(`pause succeeded but recovery failed: ${resume.result.content[0].text}`);
+      if (!resume.result?.structuredContent?.verified) throw new Error(`pause succeeded but recovery was not verified: ${resume.result?.structuredContent?.verificationError}`);
+      record("mcp-write-recovery", "PASS", `resumed ${app} with read-back`);
+    }
+  } catch (error) {
+    record("mcp", "FAIL", error.message);
+    client.close();
+    return finish(1);
+  }
+  client.close();
+  finish(results.some((result) => result.status === "FAIL") ? 1 : 0);
+}
+
+function finish(code) {
+  if (json) console.log(JSON.stringify({ verdict: code === 0 ? "PASS" : "FAIL", results }, null, 2));
+  process.exitCode = code;
+}
+
+await main();

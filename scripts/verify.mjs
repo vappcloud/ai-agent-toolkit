@@ -22,5 +22,6 @@ if (!manifests.includes("ai-agent-toolkit")) throw new Error("canonical plugin i
 
 execFileSync(process.execPath, ["--check", "mcp/server.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/mcp-server.test.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["--test", "test/preflight.test.mjs"], { stdio: "inherit" });
 execFileSync("git", ["diff", "--check"], { stdio: "inherit" });
 console.log("ai-agent-toolkit verification passed");

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmod } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -10,40 +11,87 @@ const serverPath = join(root, "mcp", "server.mjs");
 const fakeVappctl = join(root, "test", "fixtures", "fake-vappctl.mjs");
 await chmod(fakeVappctl, 0o755);
 
-function session(extraEnv = {}) {
+function session(extraEnv = {}, onElicitation = () => ({ action: "decline" })) {
   const child = spawn(process.execPath, [serverPath], {
     env: { ...process.env, VAPPCTL_BIN: fakeVappctl, ...extraEnv },
     stdio: ["pipe", "pipe", "inherit"],
   });
-  const pending = [];
+  const pending = new Map();
   let buffer = "";
   child.stdout.setEncoding("utf8");
   child.stdout.on("data", (chunk) => {
     buffer += chunk;
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() ?? "";
-    for (const line of lines) pending.shift()?.(JSON.parse(line));
+    for (const line of lines) {
+      const message = JSON.parse(line);
+      if (message.method === "elicitation/create") {
+        const result = onElicitation(message.params);
+        if (result !== undefined) child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, result })}\n`);
+        continue;
+      }
+      if (message.id === null && pending.has("parse-error")) {
+        pending.get("parse-error")(message);
+        pending.delete("parse-error");
+        continue;
+      }
+      pending.get(message.id)?.(message);
+      pending.delete(message.id);
+    }
   });
   return {
     send(value) {
       return new Promise((resolve) => {
-        pending.push(resolve);
-        child.stdin.write(`${typeof value === "string" ? value : JSON.stringify(value)}\n`);
+        if (typeof value === "string") {
+          pending.set("parse-error", resolve);
+          child.stdin.write(`${value}\n`);
+          return;
+        }
+        pending.set(value.id, resolve);
+        child.stdin.write(`${JSON.stringify(value)}\n`);
       });
     },
     request(id, method, params) { return this.send({ jsonrpc: "2.0", id, method, params }); },
+    notify(method, params) { child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`); },
     close() { child.kill(); },
   };
 }
 
-test("lists only bounded read tools and executes structured reads", async (t) => {
+test("lists bounded read and write tools and executes structured reads", async (t) => {
   const client = session();
   t.after(() => client.close());
   const listed = await client.request(1, "tools/list", {});
-  assert(listed.result.tools.every((tool) => tool.annotations.readOnlyHint));
-  assert(!listed.result.tools.some((tool) => /install|uninstall|shell/.test(tool.name)));
+  assert.deepEqual(listed.result.tools.map((tool) => tool.name), [
+    "cli_version", "version", "device_status", "device_profile", "device_diagnostics",
+    "apps_list", "vmm_list", "marketplace_list", "marketplace_inspect",
+    "app_pause", "app_unpause", "vmm_start", "vmm_stop", "vpn_up", "vpn_down",
+  ]);
+  assert(listed.result.tools.some((tool) => tool.name === "device_status" && tool.annotations.readOnlyHint));
+  assert(listed.result.tools.some((tool) => tool.name === "app_pause" && !tool.annotations.readOnlyHint));
+  assert(!listed.result.tools.some((tool) => /shell|exec|remove|delete/.test(tool.name)));
   const called = await client.request(2, "tools/call", { name: "device_status", arguments: {} });
   assert.deepEqual(called.result.structuredContent.result.argv, ["--output", "json", "status"]);
+});
+
+test("all writes map to fixed argv and targeted read-back", async (t) => {
+  const cases = [
+    ["app_pause", { app: "demo" }, "paused", ["pause", "demo"], ["inspect", "demo", "--format", "json"]],
+    ["app_unpause", { app: "demo" }, "running", ["unpause", "demo"], ["inspect", "demo", "--format", "json"]],
+    ["vmm_start", { vmm_id: "vmm-demo" }, "running", ["vmm", "start", "vmm-demo"], ["vmm", "status", "vmm-demo", "--format", "json"]],
+    ["vmm_stop", { vmm_id: "vmm-demo" }, "stopped", ["vmm", "stop", "vmm-demo"], ["vmm", "status", "vmm-demo", "--format", "json"]],
+    ["vpn_up", {}, "enabled", ["vpn", "up"], ["vpn", "status", "--format", "json"]],
+    ["vpn_down", {}, "disabled", ["vpn", "down"], ["vpn", "status", "--format", "json"]],
+  ];
+  for (const [name, arguments_, state, mutationArgv, readbackArgv] of cases) {
+    const client = session({ FAKE_READBACK_STATE: state }, () => ({ action: "accept", content: { confirm: true } }));
+    t.after(() => client.close());
+    await client.request(100, "initialize", { capabilities: { elicitation: {} } });
+    const result = await client.request(101, "tools/call", { name, arguments: arguments_ });
+    assert.deepEqual(result.result.structuredContent.mutation.argv, ["--output", "json", ...mutationArgv]);
+    assert.deepEqual(result.result.structuredContent.observed.argv, ["--output", "json", ...readbackArgv]);
+    assert.equal(result.result.structuredContent.verified, true);
+    client.close();
+  }
 });
 
 test("validates tool inputs server-side", async (t) => {
@@ -59,14 +107,91 @@ test("validates tool inputs server-side", async (t) => {
 test("survives malformed JSON", async (t) => {
   const client = session();
   t.after(() => client.close());
-  const parseError = await client.send("{bad json");
+  const parseError = await new Promise((resolve) => {
+    client.send("{bad json").then(resolve);
+  });
   assert.equal(parseError.error.code, -32700);
   const pong = await client.request(2, "ping", {});
   assert.deepEqual(pong.result, {});
 });
 
-test("times out a stuck vappctl process", async (t) => {
-  const client = session({ FAKE_VAPPCTL_MODE: "hang", VAPPCLOUD_MCP_TIMEOUT_MS: "100" });
+test("denies writes when the client has no elicitation capability", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "vappcloud-denial-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const log = join(directory, "calls.log");
+  const client = session({ FAKE_VAPPCTL_LOG: log });
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: {} });
+  const result = await client.request(2, "tools/call", { name: "app_pause", arguments: { app: "demo" } });
+  assert.equal(result.result.isError, true);
+  assert.match(result.result.content[0].text, /does not support user elicitation/);
+  await assert.rejects(readFile(log, "utf8"), /ENOENT/);
+});
+
+test("denies writes when the user declines", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "vappcloud-denial-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const log = join(directory, "calls.log");
+  const client = session({ FAKE_VAPPCTL_LOG: log }, () => ({ action: "decline" }));
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: { elicitation: {} } });
+  const result = await client.request(2, "tools/call", { name: "vmm_stop", arguments: { vmm_id: "vmm-demo" } });
+  assert.equal(result.result.isError, true);
+  assert.match(result.result.content[0].text, /user decline/);
+  await assert.rejects(readFile(log, "utf8"), /ENOENT/);
+});
+
+test("executes an approved bounded write and reads state back", async (t) => {
+  let prompt;
+  const client = session({ FAKE_READBACK_STATE: "paused" }, (params) => {
+    prompt = params;
+    return { action: "accept", content: { confirm: true } };
+  });
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: { elicitation: {} } });
+  const result = await client.request(2, "tools/call", { name: "app_pause", arguments: { app: "demo" } });
+  assert.match(prompt.message, /Pause application 'demo'/);
+  assert.equal(prompt.requestedSchema.properties.confirm.type, "boolean");
+  assert.deepEqual(result.result.structuredContent.mutation.argv, ["--output", "json", "pause", "demo"]);
+  assert.deepEqual(result.result.structuredContent.observed.argv, ["--output", "json", "inspect", "demo", "--format", "json"]);
+  assert.equal(result.result.structuredContent.verified, true);
+  assert.equal(result.result.structuredContent.verificationError, undefined);
+});
+
+test("reads state back even when an approved command returns an ambiguous error", async (t) => {
+  const client = session({ FAKE_VAPPCTL_MODE: "mutation-error", FAKE_READBACK_STATE: "paused" },
+    () => ({ action: "accept", content: { confirm: true } }));
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: { elicitation: {} } });
+  const result = await client.request(2, "tools/call", { name: "app_pause", arguments: { app: "demo" } });
+  assert.match(result.result.structuredContent.commandError, /controller result unknown/);
+  assert.equal(result.result.structuredContent.verified, true);
+  assert.equal(result.result.structuredContent.observed.state, "paused");
+});
+
+test("denies writes when elicitation times out", async (t) => {
+  const client = session({ VAPPCLOUD_MCP_ELICITATION_TIMEOUT_MS: "100" }, () => undefined);
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: { elicitation: {} } });
+  const result = await client.request(2, "tools/call", { name: "vpn_down", arguments: {} });
+  assert.equal(result.result.isError, true);
+  assert.match(result.result.content[0].text, /confirmation timed out/);
+});
+
+test("cancels a write while waiting for user elicitation", async (t) => {
+  const client = session({}, () => undefined);
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: { elicitation: {} } });
+  const pending = client.request(2, "tools/call", { name: "vpn_down", arguments: {} });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  client.notify("notifications/cancelled", { requestId: 2, reason: "user cancelled" });
+  const result = await pending;
+  assert.equal(result.result.isError, true);
+  assert.match(result.result.content[0].text, /cancelled by client/);
+});
+
+test("escalates TERM to KILL for a stuck vappctl process", async (t) => {
+  const client = session({ FAKE_VAPPCTL_MODE: "ignore-term", VAPPCLOUD_MCP_TIMEOUT_MS: "100" });
   t.after(() => client.close());
   const result = await client.request(1, "tools/call", { name: "device_status", arguments: {} });
   assert.equal(result.result.isError, true);
