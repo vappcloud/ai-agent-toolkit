@@ -1,0 +1,105 @@
+# vAppCloud AI Agent Toolkit
+
+This public repository packages a vAppCloud skill and a local MCP server for
+Codex and Claude Code. The server invokes the public `vappctl` executable and
+exposes bounded inspection and lifecycle tools. It contains no credentials, direct
+cloud API client, arbitrary shell tool, or private product implementation.
+
+This is a repository/desktop marketplace plugin because it must run `vappctl` on
+the user's device. It is not a remote MCP listing for browser-only clients.
+
+## Requirements
+
+- Node.js 18 or newer
+- `vappctl` 1.0.16 or newer on `PATH`, or `VAPPCTL_BIN` set to its absolute path
+- a running local vAppCloud Node Controller
+
+Install or upgrade `vappctl` from the public
+[vappcloud/vappctl releases](https://github.com/vappcloud/vappctl/releases).
+Choose the archive for the host operating system and architecture, place the
+executable on `PATH`, then verify it with `vappctl --version`.
+
+## Install
+
+Codex:
+
+```text
+codex plugin marketplace add vappcloud/ai-agent-toolkit
+codex plugin add ai-agent-toolkit@vappcloud
+```
+
+Claude Code:
+
+```text
+/plugin marketplace add vappcloud/ai-agent-toolkit
+/plugin install ai-agent-toolkit@vappcloud
+```
+
+## Verify
+
+```bash
+npm test
+claude plugin validate .
+```
+
+## Marketplace doctor
+
+Run the executable preflight after installation:
+
+```bash
+npm run doctor
+```
+
+It verifies the installed `vappctl` version, Node Controller, managed API/auth
+when present, VPN status, MCP process startup, the MCP initialize handshake, and
+a representative `device_status` tool call. Use `--json` for machine-readable
+output.
+
+If the packaged runtime is installed but stopped, opt in to the supported host
+launcher with `npm run doctor -- --start-runtime`. The launcher uses the public
+Desktop product name on macOS/Windows and the packaged `vappd` executable on
+Linux. It never installs software or elevates privileges.
+
+VPN enablement is opt-in and host-confirmed:
+
+```bash
+npm run doctor -- --enable-vpn
+```
+
+To exercise a reversible write end to end, choose an existing disposable app.
+The doctor elicits confirmation before both pause and recovery, reads state back,
+and fails if resume is not verified:
+
+```bash
+npm run doctor -- --write-check=app:<id-or-name>
+```
+
+The real auth, VPN, and write checks require an installed vAppCloud Desktop or
+`vappd`, a signed-in account for managed mode, working VPN prerequisites, and a
+known disposable application for the write check. Standalone mode reports the
+managed auth check as a warning. Automated tests mock these lifecycle boundaries;
+they do not access cloud credentials or persistent cloud data.
+
+The MCP process limits each `vappctl` call to 30 seconds and 1 MiB per output
+stream. Supported writes are deliberately narrow: pause/resume one application,
+start/stop one VMM, and enable/disable VPN routes. There is no arbitrary command,
+argument-vector, delete, remove, install, or raw extension tool.
+
+Every write requires a fresh MCP elicitation rendered by the host. Clients that
+do not support elicitation are denied. After an accepted write, the server reads
+the relevant application, VMM, or VPN state back and reports verification errors
+separately from command success.
+
+## Write impact and recovery
+
+- `app_pause` freezes one application's processes; recover with `app_unpause`.
+- `app_unpause` resumes execution; recover with `app_pause` if needed.
+- `vmm_stop` interrupts workloads in one VMM; recover with `vmm_start`.
+- `vmm_start` consumes host resources and starts workloads; recover with
+  `vmm_stop`.
+- `vpn_down` interrupts overlay connectivity; recover with `vpn_up`.
+- `vpn_up` changes host routes; recover with `vpn_down`.
+
+These tools do not delete application data, volumes, VMMs, images, or cloud
+records. A write with failed read-back must be treated as changed-but-unverified,
+not as rolled back.
