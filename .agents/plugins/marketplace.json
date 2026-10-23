@@ -3,10 +3,10 @@
   "owner": { "name": "vAppCloud" },
   "plugins": [
     {
-      "name": "vappcloud",
+      "name": "ai-agent-toolkit",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/vappcloud/vappcloud-agent-plugin.git",
+        "url": "https://github.com/vappcloud/ai-agent-toolkit.git",
         "path": "./",
         "ref": "main"
       },

@@ -1,4 +1,4 @@
-# vAppCloud agent plugin
+# vAppCloud AI Agent Toolkit
 
 Public desktop/repository marketplace package for Codex and Claude Code. It
 contains reusable skills and a local MCP server that invokes the public

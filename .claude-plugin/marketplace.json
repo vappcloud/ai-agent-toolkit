@@ -1,10 +1,10 @@
 {
   "name": "vappcloud",
   "owner": { "name": "vAppCloud" },
-  "metadata": { "description": "Official public vAppCloud agent plugins" },
+  "metadata": { "description": "Official public vAppCloud AI agent tools" },
   "plugins": [
     {
-      "name": "vappcloud",
+      "name": "ai-agent-toolkit",
       "source": "./",
       "description": "Inspect and troubleshoot vAppCloud through vappctl",
       "version": "0.1.0"

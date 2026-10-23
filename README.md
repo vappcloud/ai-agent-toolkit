@@ -1,4 +1,4 @@
-# vAppCloud plugin for Codex and Claude Code
+# vAppCloud AI Agent Toolkit
 
 This public repository packages a vAppCloud skill and a local MCP server for
 Codex and Claude Code. The server invokes the public `vappctl` executable and
@@ -24,15 +24,15 @@ executable on `PATH`, then verify it with `vappctl --version`.
 Codex:
 
 ```text
-codex plugin marketplace add vappcloud/vappcloud-agent-plugin
-codex plugin add vappcloud@vappcloud
+codex plugin marketplace add vappcloud/ai-agent-toolkit
+codex plugin add ai-agent-toolkit@vappcloud
 ```
 
 Claude Code:
 
 ```text
-/plugin marketplace add vappcloud/vappcloud-agent-plugin
-/plugin install vappcloud@vappcloud
+/plugin marketplace add vappcloud/ai-agent-toolkit
+/plugin install ai-agent-toolkit@vappcloud
 ```
 
 ## Verify

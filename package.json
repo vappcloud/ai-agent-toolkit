@@ -1,5 +1,5 @@
 {
-  "name": "vappcloud-agent-plugin",
+  "name": "ai-agent-toolkit",
   "version": "0.1.0",
   "private": true,
   "description": "Public Codex and Claude Code plugin for vAppCloud",
