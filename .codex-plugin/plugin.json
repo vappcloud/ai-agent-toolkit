@@ -17,7 +17,8 @@
   },
   "extensions": {
     "com.openai": {
-      "onboardingSkill": "./skills/vappcloud-setup/SKILL.md"
+      "onboardingSkill": "./skills/vappcloud-setup/SKILL.md",
+      "reference": "./references/vappcloud-agent-reference.md"
     }
   }
 }
