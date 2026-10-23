@@ -1,0 +1,20 @@
+---
+name: vappcloud-setup
+description: Check that the vAppCloud plugin can reach the public vappctl CLI and local Node Controller. Use after installing the plugin or when its MCP tools are unavailable.
+---
+
+# Set up vAppCloud
+
+1. Call `cli_version`. Require `vappctl` 1.0.16 or newer; if the returned version
+   is older or cannot be parsed, report the compatibility problem before using
+   other tools.
+2. If `vappctl` is missing, ask the user to install the supported CLI and ensure
+   it is on `PATH`. Releases are published at
+   `https://github.com/vappcloud/vappctl/releases`. A nonstandard installation
+   may set `VAPPCTL_BIN` to the absolute executable path in the MCP server
+   environment.
+3. Call `version` and `device_status`. If the CLI exists but the Node Controller is unavailable, report that the
+   local vAppCloud runtime must be running. Do not request cloud secrets or a
+   direct API token.
+4. Finish with the detected versions and whether read-only tools are ready. Do
+   not perform a mutation during setup.

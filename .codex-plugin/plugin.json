@@ -1,0 +1,23 @@
+{
+  "name": "vappcloud",
+  "version": "0.1.0",
+  "description": "Inspect and troubleshoot a local vAppCloud device safely through the public vappctl CLI.",
+  "author": {
+    "name": "vAppCloud",
+    "url": "https://github.com/vappcloud"
+  },
+  "repository": "https://github.com/vappcloud/vappcloud-agent-plugin",
+  "license": "Apache-2.0",
+  "keywords": ["vappcloud", "vappctl", "virtual-machines", "marketplace"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "vAppCloud",
+    "shortDescription": "Inspect vAppCloud safely with vappctl"
+  },
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/vappcloud-setup/SKILL.md"
+    }
+  }
+}

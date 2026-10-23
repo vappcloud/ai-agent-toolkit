@@ -1,0 +1,8 @@
+{
+  "name": "vappcloud",
+  "version": "0.1.0",
+  "description": "Inspect and troubleshoot a local vAppCloud device safely through the public vappctl CLI.",
+  "author": { "name": "vAppCloud" },
+  "repository": "https://github.com/vappcloud/vappcloud-agent-plugin",
+  "license": "Apache-2.0"
+}

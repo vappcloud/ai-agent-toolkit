@@ -1,0 +1,13 @@
+{
+  "name": "vappcloud",
+  "owner": { "name": "vAppCloud" },
+  "metadata": { "description": "Official public vAppCloud agent plugins" },
+  "plugins": [
+    {
+      "name": "vappcloud",
+      "source": "./",
+      "description": "Inspect and troubleshoot vAppCloud through vappctl",
+      "version": "0.1.0"
+    }
+  ]
+}

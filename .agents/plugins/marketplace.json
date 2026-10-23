@@ -1,0 +1,21 @@
+{
+  "name": "vappcloud",
+  "owner": { "name": "vAppCloud" },
+  "plugins": [
+    {
+      "name": "vappcloud",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/vappcloud/vappcloud-agent-plugin.git",
+        "path": "./",
+        "ref": "main"
+      },
+      "interface": { "displayName": "vAppCloud" },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_FIRST_USE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
