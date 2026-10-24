@@ -72,6 +72,7 @@ try {
 }
 
 execFileSync(process.execPath, ["--check", "mcp/server.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["--test", "test/codex-marketplace.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/mcp-server.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/preflight.test.mjs"], { stdio: "inherit" });
 execFileSync("git", ["diff", "--check"], { stdio: "inherit" });
