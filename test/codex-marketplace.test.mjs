@@ -50,7 +50,7 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   assert.deepEqual(shippedMarketplace.plugins[0].source, {
     source: "url",
     url: "https://github.com/vappcloud/ai-agent-toolkit.git",
-    ref: "main",
+    ref: "master",
   });
 
   // Codex intentionally resolves Git-backed entries from their published ref. For a

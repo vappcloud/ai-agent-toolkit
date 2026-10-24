@@ -7,7 +7,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/vappcloud/ai-agent-toolkit.git",
-        "ref": "main"
+        "ref": "master"
       },
       "interface": { "displayName": "vAppCloud" },
       "policy": {
