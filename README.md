@@ -5,6 +5,11 @@ Codex and Claude Code. The server invokes the public `vappctl` executable and
 exposes bounded inspection and lifecycle tools. It contains no credentials, direct
 cloud API client, arbitrary shell tool, or private product implementation.
 
+Both agent clients and both packaged skills use the same
+[vAppCloud agent reference](references/vappcloud-agent-reference.md), so the
+public boundary, confirmation rules, and recovery semantics remain identical
+after either Codex or Claude installation.
+
 This is a repository/desktop marketplace plugin because it must run `vappctl` on
 the user's device. It is not a remote MCP listing for browser-only clients.
 
@@ -14,10 +19,18 @@ the user's device. It is not a remote MCP listing for browser-only clients.
 - `vappctl` 1.0.16 or newer on `PATH`, or `VAPPCTL_BIN` set to its absolute path
 - a running local vAppCloud Node Controller
 
-Install or upgrade `vappctl` from the public
-[vappcloud/vappctl releases](https://github.com/vappcloud/vappctl/releases).
-Choose the archive for the host operating system and architecture, place the
+Install or upgrade `vappctl` from the canonical public distribution at
+[download.4lock.dev](https://download.4lock.dev). Release clients discover a
+channel through `https://download.4lock.dev/latest.json?channel=<channel>` and
+verify the referenced signed release metadata and artifact. Place the supported
 executable on `PATH`, then verify it with `vappctl --version`.
+
+On macOS, the doctor selects `desktop-stage-development` and validates the
+published manifest, checksum, DMG, public-certificate, and install-instruction
+links without downloading the full DMG. This opt-in package is
+development-signed, not Apple-notarized or production-certified, and is not
+eligible for automatic updates. Follow its published `INSTALL.md`; certificate
+trust is always a manual user decision.
 
 ## Install
 

@@ -4,6 +4,11 @@ Public desktop/repository marketplace package for Codex and Claude Code. It
 contains reusable skills and a local MCP server that invokes the public
 `vappctl` CLI.
 
+The packaged skills share
+[`references/vappcloud-agent-reference.md`](references/vappcloud-agent-reference.md)
+as their canonical runtime guidance. Update common agent procedures there rather
+than duplicating them between skill files.
+
 ## Boundary
 
 - Public inputs: MCP requests and documented `vappctl` commands.

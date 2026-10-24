@@ -5,6 +5,10 @@ description: Inspect, troubleshoot, or perform bounded reversible lifecycle chan
 
 # vAppCloud inspection
 
+Read the canonical [vAppCloud agent reference](../../references/vappcloud-agent-reference.md)
+before using this skill. It defines the shared public boundary, read workflow,
+write confirmation contract, verification semantics, and recovery rules.
+
 Use the `vappcloud` MCP tools. They execute the public `vappctl` binary and
 return structured output.
 

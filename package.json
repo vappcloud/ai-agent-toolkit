@@ -4,6 +4,22 @@
   "private": true,
   "description": "Public Codex and Claude Code plugin for vAppCloud",
   "type": "module",
+  "files": [
+    ".agents/",
+    ".claude-plugin/",
+    ".codex-plugin/",
+    ".mcp.json",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "LICENSE",
+    "README.md",
+    "mcp.json",
+    "mcp/",
+    "plugin.json",
+    "references/",
+    "scripts/",
+    "skills/"
+  ],
   "scripts": {
     "test": "node scripts/verify.mjs",
     "doctor": "node scripts/preflight.mjs"

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { dirname, join } from "node:path";
@@ -12,6 +13,15 @@ const args = new Set(process.argv.slice(2));
 const json = args.has("--json");
 const startRuntime = args.has("--start-runtime");
 const enableVpn = args.has("--enable-vpn");
+const platform = process.env.VAPPCLOUD_PREFLIGHT_TEST_PLATFORM || process.platform;
+const checkDevelopmentDownload = args.has("--check-development-download")
+  || (platform === "darwin" && process.env.NODE_ENV !== "test");
+const developmentChannel = "desktop-stage-development";
+const downloadBaseUrl = process.env.VAPPCLOUD_DOWNLOAD_BASE_URL || "https://download.4lock.dev";
+const allowedDownloadOrigins = new Set([
+  new URL(downloadBaseUrl).origin,
+  ...(process.env.NODE_ENV === "test" ? [] : ["https://download.4lock.dev", "https://download.4lock.net"]),
+]);
 const writeArg = process.argv.find((value) => value.startsWith("--write-check="));
 const writeTarget = writeArg?.slice("--write-check=".length);
 const results = [];
@@ -19,6 +29,88 @@ const results = [];
 function record(name, status, detail) {
   results.push({ name, status, detail });
   if (!json) console.log(`${status.padEnd(5)} ${name}: ${detail}`);
+}
+
+function sha256(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function requireDevelopmentFlags(value, source) {
+  const expected = {
+    development_signed: true,
+    not_notarized: true,
+    notarized: false,
+    production_certified: false,
+    manual_opt_in_required: true,
+    automatic_update_eligible: false,
+  };
+  for (const [name, wanted] of Object.entries(expected)) {
+    if (value[name] !== wanted) throw new Error(`${source} has unsafe ${name}=${JSON.stringify(value[name])}`);
+  }
+}
+
+async function fetchChecked(url, options = {}) {
+  const parsed = new URL(url);
+  if (!allowedDownloadOrigins.has(parsed.origin)) throw new Error(`untrusted download origin: ${parsed.origin}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch(url, { redirect: "follow", signal: controller.signal, ...options });
+    if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function artifactUrl(manifest, artifact) {
+  return new URL(artifact.name, `${manifest.baseUrl.replace(/\/$/, "")}/`).href;
+}
+
+async function checkMacosDevelopmentDownload() {
+  const latestUrl = new URL("/latest.json", downloadBaseUrl);
+  latestUrl.searchParams.set("channel", developmentChannel);
+  const latestText = await (await fetchChecked(latestUrl)).text();
+  const latest = JSON.parse(latestText);
+  if (latest.channel !== developmentChannel || latest.platform !== "macos") {
+    throw new Error(`unexpected channel/platform: ${latest.channel}/${latest.platform}`);
+  }
+  requireDevelopmentFlags(latest, "latest metadata");
+
+  const manifestText = await (await fetchChecked(latest.manifestUrl)).text();
+  if (sha256(manifestText) !== latest.manifestSha256) throw new Error("release manifest SHA-256 mismatch");
+  const manifest = JSON.parse(manifestText);
+  if (manifest.channel !== developmentChannel || manifest.releaseId !== latest.releaseId) {
+    throw new Error("latest metadata and release manifest disagree");
+  }
+  requireDevelopmentFlags(manifest, "release manifest");
+
+  const dmg = manifest.artifacts?.find((entry) => entry.kind === "macos-dmg");
+  const certificate = manifest.artifacts?.find((entry) => entry.kind === "development-public-certificate");
+  if (!dmg || !certificate || certificate.privateKeyIncluded !== false) {
+    throw new Error("release manifest lacks a safe DMG/public-certificate pair");
+  }
+
+  const checksumsText = await (await fetchChecked(latest.checksumsUrl)).text();
+  if (sha256(checksumsText) !== latest.checksumsSha256) throw new Error("SHA256SUMS digest mismatch");
+  for (const artifact of [dmg, certificate]) {
+    if (!checksumsText.includes(`${artifact.sha256}  ${artifact.name}`)) {
+      throw new Error(`SHA256SUMS omits ${artifact.name}`);
+    }
+  }
+  const dmgProbe = await fetchChecked(artifactUrl(manifest, dmg), { headers: { range: "bytes=0-0" } });
+  const contentRange = dmgProbe.headers.get("content-range")?.match(/\/([0-9]+)$/);
+  if (dmgProbe.status !== 206 || Number(contentRange?.[1]) !== dmg.bytes
+      || (await dmgProbe.arrayBuffer()).byteLength !== 1) {
+    throw new Error(`${dmg.name} range/length check failed`);
+  }
+  const certificateBytes = Buffer.from(await (await fetchChecked(artifactUrl(manifest, certificate))).arrayBuffer());
+  if (certificateBytes.length !== certificate.bytes || sha256(certificateBytes) !== certificate.sha256) {
+    throw new Error(`${certificate.name} digest/length check failed`);
+  }
+  const instructions = await (await fetchChecked(latest.installInstructionsUrl)).text();
+  if (!instructions.trim()) throw new Error("install instructions are empty");
+  return `${latest.releaseId}; development-signed, not notarized, manual opt-in only`;
 }
 
 async function command(command, commandArgs, timeout = 30_000) {
@@ -109,6 +201,16 @@ async function askUser(params) {
 }
 
 async function main() {
+  if (checkDevelopmentDownload) {
+    try {
+      const detail = await checkMacosDevelopmentDownload();
+      record("macos-development-download", "PASS", detail);
+    } catch (error) {
+      record("macos-development-download", "FAIL", error.message);
+      return finish(1);
+    }
+  }
+
   try {
     const version = await vapp(["--version"], true);
     record("vappctl", "PASS", version);
