@@ -3,12 +3,22 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createInterface } from "node:readline/promises";
+import { existsSync } from "node:fs";
 import { stdin, stdout } from "node:process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const vappctl = process.env.VAPPCTL_BIN || "vappctl";
+const macosApp = process.env.VAPPCLOUD_APP_PATH || "/Applications/vapp-agent.app";
+function resolveVappctl() {
+  if (process.env.VAPPCTL_BIN) return process.env.VAPPCTL_BIN;
+  if (process.platform === "darwin") {
+    const bundled = join(macosApp, "Contents", "MacOS", "vappctl");
+    if (existsSync(bundled)) return bundled;
+  }
+  return "vappctl";
+}
+const vappctl = resolveVappctl();
 const args = new Set(process.argv.slice(2));
 const json = args.has("--json");
 const startRuntime = args.has("--start-runtime");
@@ -143,7 +153,7 @@ async function launchRuntime() {
   if (testStarter) return command(testStarter, []);
   let executable;
   let launchArgs;
-  if (process.platform === "darwin") [executable, launchArgs] = ["open", ["-a", "vapp-agent"]];
+  if (process.platform === "darwin") [executable, launchArgs] = ["open", [macosApp]];
   else if (process.platform === "win32") [executable, launchArgs] = ["powershell.exe", ["-NoProfile", "-Command", "Start-Process 'vapp-agent'"]];
   else [executable, launchArgs] = ["vappd", []];
   const child = spawn(executable, launchArgs, { detached: true, stdio: "ignore", windowsHide: true });

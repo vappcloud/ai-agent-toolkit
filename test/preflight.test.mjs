@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -33,6 +33,22 @@ test("doctor completes CLI, runtime, auth, VPN, MCP handshake, and read", async 
   for (const step of ["vappctl", "runtime", "api-auth", "vpn", "mcp-handshake", "mcp-read"]) {
     assert(report.results.some((result) => result.name === step && result.status === "PASS"));
   }
+});
+
+test("doctor discovers vappctl bundled inside the installed macOS app", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "vappcloud-bundled-cli-test-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const app = join(directory, "vapp-agent.app");
+  const bundled = join(app, "Contents", "MacOS", "vappctl");
+  await mkdir(dirname(bundled), { recursive: true });
+  await copyFile(fakeVappctl, bundled);
+  await chmod(bundled, 0o755);
+  const report = await runDoctor(["--json"], {
+    VAPPCTL_BIN: undefined,
+    VAPPCLOUD_APP_PATH: app,
+  });
+  assert.equal(report.verdict, "PASS");
+  assert(report.results.some((result) => result.name === "vappctl" && result.status === "PASS"));
 });
 
 test("doctor starts the runtime and performs confirmed write plus recovery", async (t) => {
