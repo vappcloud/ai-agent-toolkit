@@ -46,6 +46,12 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   mkdirSync(manifestHome);
   const added = codex(manifestHome, ["plugin", "marketplace", "add", root, "--json"]);
   assert.equal(added.marketplaceName, "vappcloud");
+  const shippedMarketplace = JSON.parse(readFileSync(join(root, ".agents", "plugins", "marketplace.json"), "utf8"));
+  assert.deepEqual(shippedMarketplace.plugins[0].source, {
+    source: "url",
+    url: "https://github.com/vappcloud/ai-agent-toolkit.git",
+    ref: "main",
+  });
 
   // Codex intentionally resolves Git-backed entries from their published ref. For a
   // pre-merge test, wrap this checkout in an equivalent local-source marketplace so
@@ -57,7 +63,7 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
     recursive: true,
     filter: (source) => !source.split(/[/\\]/).includes(".git"),
   });
-  const marketplace = JSON.parse(readFileSync(join(root, ".agents", "plugins", "marketplace.json"), "utf8"));
+  const marketplace = structuredClone(shippedMarketplace);
   marketplace.plugins[0].source = { source: "local", path: "./plugin" };
   writeFileSync(
     join(marketplaceRoot, ".agents", "plugins", "marketplace.json"),
