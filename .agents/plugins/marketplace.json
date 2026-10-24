@@ -5,9 +5,8 @@
     {
       "name": "ai-agent-toolkit",
       "source": {
-        "source": "git-subdir",
+        "source": "url",
         "url": "https://github.com/vappcloud/ai-agent-toolkit.git",
-        "path": "./",
         "ref": "main"
       },
       "interface": { "displayName": "vAppCloud" },
