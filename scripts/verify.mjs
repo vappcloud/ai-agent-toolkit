@@ -30,6 +30,9 @@ const agentGuidanceFiles = [
 ];
 const agentGuidance = agentGuidanceFiles.map((file) => readFileSync(file, "utf8")).join("\n");
 if (!agentGuidance.includes("https://download.4lock.dev")) throw new Error("canonical vappctl download host is absent");
+if (!agentGuidance.includes("desktop-stage-development")) throw new Error("macOS development channel is absent");
+if (!agentGuidance.includes("not Apple-notarized")) throw new Error("development channel lacks notarization warning");
+if (!agentGuidance.includes("never trust its certificate silently")) throw new Error("development certificate safety rule is absent");
 if (agentGuidance.includes("github.com/vappcloud/vappctl/releases")) throw new Error("stale GitHub vappctl download source is present");
 
 const reference = "references/vappcloud-agent-reference.md";

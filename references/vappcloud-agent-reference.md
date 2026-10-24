@@ -55,3 +55,11 @@ uses its signed release metadata; do not substitute a GitHub release URL. If the
 CLI exists but the controller is unavailable, start the installed vAppCloud
 Desktop/runtime. Do not work around missing runtime or authentication by asking
 for secrets or calling a private API.
+
+On macOS, the doctor selects `desktop-stage-development`. This is an explicit
+staging channel: its current package is development-signed, not Apple-notarized,
+not production-certified, ineligible for automatic updates, and requires manual
+opt-in. Read the release's published `INSTALL.md`, verify `SHA256SUMS` and the
+certificate fingerprint, and use Keychain Access only if the user elects to
+trust the published public certificate. Never import trust silently, never
+download a private key, and never present this channel as a production release.

@@ -25,6 +25,13 @@ channel through `https://download.4lock.dev/latest.json?channel=<channel>` and
 verify the referenced signed release metadata and artifact. Place the supported
 executable on `PATH`, then verify it with `vappctl --version`.
 
+On macOS, the doctor selects `desktop-stage-development` and validates the
+published manifest, checksum, DMG, public-certificate, and install-instruction
+links without downloading the full DMG. This opt-in package is
+development-signed, not Apple-notarized or production-certified, and is not
+eligible for automatic updates. Follow its published `INSTALL.md`; certificate
+trust is always a manual user decision.
+
 ## Install
 
 Codex:

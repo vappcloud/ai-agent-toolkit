@@ -24,6 +24,11 @@ a reversible write check (`--write-check=app:<id-or-name>`).
    metadata. Do not direct users to GitHub releases. A nonstandard installation
    may set `VAPPCTL_BIN` to the absolute executable path in the MCP server
    environment.
+   On macOS, `npm run doctor` selects the `desktop-stage-development` channel
+   and validates its package, checksum, public-certificate, and install links.
+   This channel is development-signed, not Apple-notarized, manual opt-in only,
+   and must not be used for production or automatic updates. Follow the
+   published `INSTALL.md`; never trust its certificate silently.
 3. Call `version` and `device_status`. If the CLI exists but the Node Controller is unavailable, report that the
    local vAppCloud runtime must be running. Do not request cloud secrets or a
    direct API token.
