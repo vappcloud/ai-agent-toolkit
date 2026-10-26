@@ -18,16 +18,48 @@ skills in this package. Read it before invoking the `vappcloud` MCP server.
 
 1. Call `cli_version`; writes require `vappctl` 1.0.16 or newer.
 2. Call `version` and `device_status` to establish controller availability.
-3. Use the narrowest focused read: `device_profile`, `apps_list`, `vmm_list`,
-   `marketplace_list`, or `marketplace_inspect`.
+3. Use the narrowest focused read from the workflow table below.
 4. Use `device_diagnostics` only when status and focused inspection are
    insufficient. Correlate identifiers before drawing a conclusion.
 5. Report missing, stale, unavailable, or ambiguous state explicitly.
 
+## End-user workflow map
+
+| User goal | Start with | Focused follow-up |
+| --- | --- | --- |
+| Check installation and controller | `cli_version`, `version`, `device_status` | `device_profile`, then `device_diagnostics` only on failure |
+| Find or inspect an app | `apps_list` or `apps_ps` | `app_inspect` |
+| Diagnose an app | `app_inspect`, `app_health` | `app_stats`, `app_logs`, or `app_ports` |
+| Start, stop, restart, pause, or resume an app | `app_inspect` | Matching confirmed mutation, then trust its targeted read-back |
+| Inspect VMMs and boot images | `vmm_list` or `vmm_images` | `vmm_status` or `vmm_image_inspect` |
+| Start or stop a VMM | `vmm_status` | Matching confirmed mutation, then trust its targeted read-back |
+| Browse the cloud marketplace | `marketplace_list` | `marketplace_inspect` |
+| Diagnose private networking | `vpn_status`, `mesh_status` | `vpn_doctor`, `mesh_peers`, or `mesh_flows` |
+| Enable or disable host VPN routes | `vpn_status` | Matching confirmed mutation, then `vpn_doctor` if verification fails |
+| Inspect GPU support | `gpu_list` | `gpu_doctor` or one-shot `gpu_metrics` |
+| Identify the active IAM session | `iam_caller_identity` | Report unauthenticated state; never request or expose credentials |
+| Check Managed Linux updates | `upgrade_status` | `upgrade_check` or `upgrade_list` |
+
+Interpret capability results in context. An explicit “not implemented for this
+platform” GPU result means unsupported capability, not a broken controller. An
+IAM caller-identity result that reports missing temporary credentials means no
+active federated role, not that device authentication failed. Managed Linux
+upgrade checks may be unavailable on Desktop compositions; report that boundary
+and retain the successful `upgrade_status` result. Never work around any of
+these states by requesting credentials or using a private endpoint.
+
+The skill intentionally does not expose marketplace install/uninstall, app or
+VMM deletion, volume/image removal, image pulls, Compose changes, upgrades,
+resize, file copy, arbitrary execution, raw extension calls, or authentication
+changes. Those workflows can create, destroy, replace, disclose, or execute
+user-controlled content and do not have a uniformly safe inverse. Explain the
+boundary instead of synthesizing a command.
+
 ## Bounded writes
 
-The only supported mutations are `app_pause`, `app_unpause`, `vmm_start`,
-`vmm_stop`, `vpn_up`, and `vpn_down`. Before each mutation:
+The only supported mutations are `app_start`, `app_stop`, `app_restart`,
+`app_pause`, `app_unpause`, `vmm_start`, `vmm_stop`, `vpn_up`, and `vpn_down`.
+Before each mutation:
 
 1. Explain the exact target, expected effect, blast radius, and inverse action.
 2. Invoke the tool only when the host supports MCP elicitation. The host must

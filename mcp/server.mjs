@@ -2,7 +2,7 @@
 
 import { spawn } from "node:child_process";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.1.0" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.2.0" };
 const VAPPCTL = process.env.VAPPCTL_BIN || "vappctl";
 const TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_TIMEOUT_MS, 30_000, 100, 120_000);
 const OUTPUT_LIMIT = boundedInteger(process.env.VAPPCLOUD_MCP_OUTPUT_LIMIT, 1_048_576, 1024, 8_388_608);
@@ -16,14 +16,44 @@ const tools = [
   define("device_profile", "Show desktop or server controller capabilities.", {}, ["profile"]),
   define("device_diagnostics", "Run public connectivity diagnostics.", {}, ["diag"]),
   define("apps_list", "List applications and their observed runtime state.", {}, ["apps"]),
-  define("vmm_list", "List local virtual machines.", {}, ["vmm", "ls"]),
+  define("apps_ps", "List all local application instances, including stopped and failed instances.", {}, ["ps", "--all", "--format", "json"]),
+  define("app_inspect", "Inspect one local application.", { app: targetSchema }, ({ app }) => ["inspect", app, "--format", "json"]),
+  define("app_health", "Show the health check state of one local application.", { app: targetSchema }, ({ app }) => ["health", app, "--format", "json"]),
+  define("app_stats", "Read one CPU and memory sample for one local application.", { app: targetSchema }, ({ app }) => ["stats", app, "--no-stream", "--format", "json"]),
+  define("app_ports", "List host-side port bindings for one local application.", { app: targetSchema }, ({ app }) => ["port", app, "--format", "json"]),
+  define("app_logs", "Fetch the last 100 log lines for one local application without following the stream.", { app: targetSchema }, ({ app }) => ["logs", app, "--tail", "100", "--format", "json"]),
+  define("vmm_list", "List local virtual machines.", {}, ["vmm", "ls", "--format", "json"]),
+  define("vmm_status", "Show one local virtual machine.", { vmm_id: targetSchema }, ({ vmm_id }) => ["vmm", "status", vmm_id, "--format", "json"]),
+  define("vmm_images", "List verified immutable VMM images.", {}, ["vmm", "image", "ls", "--format", "json"]),
+  define("vmm_image_inspect", "Inspect one immutable VMM image and its boot contract.", { image_id: targetSchema }, ({ image_id }) => ["vmm", "image", "inspect", image_id]),
   define("marketplace_list", "List applications available from the cloud marketplace.", {}, ["marketplace", "list"]),
   define(
     "marketplace_inspect",
     "Inspect one cloud marketplace application.",
     { app_id: { type: "integer", minimum: 1, description: "Marketplace application ID" } },
-    ({ app_id }) => ["marketplace", "inspect", String(app_id)],
+    ({ app_id }) => ["marketplace", "inspect", "--app-id", String(app_id)],
   ),
+  define("vpn_status", "Show per-VMM overlay addresses, host routes, and SSH reachability.", {}, ["vpn", "status"]),
+  define("vpn_doctor", "Run VPN readiness checks and return remediation hints.", {}, ["vpn", "doctor"]),
+  define("mesh_status", "Show overlay service state and counters for each guest VMM.", {}, ["mesh", "status"]),
+  define("mesh_peers", "List known mesh peers for each guest VMM.", {}, ["mesh", "peers"]),
+  define("mesh_flows", "Show tracked network flows for each guest VMM.", {}, ["mesh", "flows"]),
+  define("gpu_list", "List GPUs reported by the active runtime backend.", {}, ["gpu", "list", "--format", "json"]),
+  define("gpu_doctor", "Check backend-neutral GPU readiness without requiring hardware.", {}, ["gpu", "doctor", "--format", "json"]),
+  define("gpu_metrics", "Read one GPU metrics sample from the active runtime backend.", {}, ["gpu", "metrics", "--format", "json"]),
+  define("iam_caller_identity", "Resolve the active short-lived IAM caller identity without returning credentials.", {}, ["iam", "caller-identity"]),
+  define("upgrade_status", "Show the installed Managed Linux package and configured channel.", {}, ["upgrade", "status"]),
+  define("upgrade_check", "Check for a newer compatible Managed Linux package without installing it.", {}, ["upgrade", "check"]),
+  define("upgrade_list", "List published Managed Linux releases in the configured channel.", {}, ["upgrade", "list"]),
+  defineMutation("app_start", "Start one stopped application.", { app: targetSchema },
+    ({ app }) => ["start", app, "--format", "json"], ({ app }) => `Start application '${app}'? Its workloads will become active and consume resources.`,
+    ({ app }) => ["inspect", app, "--format", "json"], /running/i),
+  defineMutation("app_stop", "Gracefully stop one running application.", { app: targetSchema },
+    ({ app }) => ["stop", app, "--format", "json"], ({ app }) => `Stop application '${app}'? Its service will be unavailable until started again.`,
+    ({ app }) => ["inspect", app, "--format", "json"], /stopped|exited/i),
+  defineMutation("app_restart", "Gracefully restart one running application.", { app: targetSchema },
+    ({ app }) => ["restart", app, "--format", "json"], ({ app }) => `Restart application '${app}'? Its service may be briefly unavailable.`,
+    ({ app }) => ["inspect", app, "--format", "json"], /running/i),
   defineMutation("app_pause", "Pause one running application.", { app: targetSchema },
     ({ app }) => ["pause", app], ({ app }) => `Pause application '${app}'? Running processes will be frozen until resumed.`,
     ({ app }) => ["inspect", app, "--format", "json"], /paused/i),

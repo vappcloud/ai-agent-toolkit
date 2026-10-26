@@ -2,7 +2,8 @@
 
 This public repository packages a vAppCloud skill and a local MCP server for
 Codex and Claude Code. The server invokes the public `vappctl` executable and
-exposes bounded inspection and lifecycle tools. It contains no credentials, direct
+exposes bounded device, app, VMM, marketplace, VPN, mesh, GPU, IAM identity,
+upgrade inspection, and reversible lifecycle tools. It contains no credentials, direct
 cloud API client, arbitrary shell tool, or private product implementation.
 
 Both agent clients and both packaged skills use the same
@@ -94,8 +95,9 @@ managed auth check as a warning. Automated tests mock these lifecycle boundaries
 they do not access cloud credentials or persistent cloud data.
 
 The MCP process limits each `vappctl` call to 30 seconds and 1 MiB per output
-stream. Supported writes are deliberately narrow: pause/resume one application,
-start/stop one VMM, and enable/disable VPN routes. There is no arbitrary command,
+stream. Supported writes are deliberately narrow: start/stop/restart or
+pause/resume one application, start/stop one VMM, and enable/disable VPN routes.
+There is no arbitrary command,
 argument-vector, delete, remove, install, or raw extension tool.
 
 Every write requires a fresh MCP elicitation rendered by the host. Clients that
@@ -107,6 +109,10 @@ separately from command success.
 
 - `app_pause` freezes one application's processes; recover with `app_unpause`.
 - `app_unpause` resumes execution; recover with `app_pause` if needed.
+- `app_start` starts one stopped application; recover with `app_stop`.
+- `app_stop` gracefully stops one application; recover with `app_start`.
+- `app_restart` briefly interrupts then starts one application; recovery depends
+  on its prior state, which must be inspected before confirmation.
 - `vmm_stop` interrupts workloads in one VMM; recover with `vmm_start`.
 - `vmm_start` consumes host resources and starts workloads; recover with
   `vmm_stop`.
