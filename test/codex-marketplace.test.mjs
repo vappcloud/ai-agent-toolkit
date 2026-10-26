@@ -98,6 +98,9 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   assert.equal(mcp.mcpServers.vappcloud.command, "node");
   assert.deepEqual(mcp.mcpServers.vappcloud.args, ["${PLUGIN_ROOT}/mcp/server.mjs"]);
   assert.equal(mcp.mcpServers.vappcloud.enabled, true);
+  const portableMcp = JSON.parse(readFileSync(join(installedRoot, "mcp.json"), "utf8"));
+  assert.deepEqual(Object.keys(portableMcp.mcpServers.vappcloud).sort(), ["args", "command", "cwd", "type"]);
+  assert.equal(portableMcp.mcpServers.vappcloud.type, "stdio");
   const tools = await listTools(join(installedRoot, "mcp", "server.mjs"));
   assert(tools.result.tools.some(({ name }) => name === "device_status"));
   assert(tools.result.tools.some(({ name }) => name === "app_pause"));

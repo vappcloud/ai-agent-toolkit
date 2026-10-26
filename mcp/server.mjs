@@ -2,7 +2,7 @@
 
 import { spawn } from "node:child_process";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.2.3" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.2.4" };
 const MINIMUM_VAPPCTL = [2, 2, 15];
 const VAPPCTL = process.env.VAPPCTL_BIN || "vappctl";
 const TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_TIMEOUT_MS, 30_000, 100, 120_000);

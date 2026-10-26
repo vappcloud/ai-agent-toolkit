@@ -5,12 +5,7 @@
       "type": "stdio",
       "command": "node",
       "args": ["${PLUGIN_ROOT}/mcp/server.mjs"],
-      "cwd": "${PLUGIN_ROOT}",
-      "extensions": {
-        "com.openai": {
-          "auth": { "type": "none" }
-        }
-      }
+      "cwd": "${PLUGIN_ROOT}"
     }
   }
 }
