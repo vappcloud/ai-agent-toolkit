@@ -1,18 +1,26 @@
 # vAppCloud AI Agent Toolkit
 
-This public repository packages a vAppCloud skill and a local MCP server for
-Codex and Claude Code. The server invokes the public `vappctl` executable and
-exposes bounded device, app, VMM, marketplace, VPN, mesh, GPU, IAM identity,
-upgrade inspection, and reversible lifecycle tools. It contains no credentials, direct
-cloud API client, arbitrary shell tool, or private product implementation.
+This public repository packages a vAppCloud skill with two complementary MCP
+connections for Codex and Claude Code:
+
+- `vappcloud-api`: the official staging API MCP over Streamable HTTP for cloud
+  account and registered-device workflows.
+- `vappcloud`: a local stdio MCP that invokes the public `vappctl` executable for
+  device runtime, app, VMM, marketplace, VPN, mesh, GPU, IAM identity, upgrade
+  inspection, and reversible lifecycle tools.
+
+It contains no credentials, direct cloud API client, arbitrary shell tool, or
+private product implementation. Remote MCP authentication is handled by the
+agent client, never stored in this package.
 
 Both agent clients and both packaged skills use the same
 [vAppCloud agent reference](references/vappcloud-agent-reference.md), so the
 public boundary, confirmation rules, and recovery semantics remain identical
 after either Codex or Claude installation.
 
-This is a repository/desktop marketplace plugin because it must run `vappctl` on
-the user's device. It is not a remote MCP listing for browser-only clients.
+This is a hybrid repository/desktop marketplace plugin: cloud operations use the
+official API MCP, while machine-local operations require `vappctl` on the user's
+device.
 
 ## Requirements
 
@@ -68,6 +76,11 @@ It verifies the installed `vappctl` version, Node Controller, managed API/auth
 when present, VPN status, MCP process startup, the MCP initialize handshake, and
 a representative `device_status` tool call. Use `--json` for machine-readable
 output.
+
+The marketplace also registers `https://api.stage.4lock.dev/mcp` as
+`vappcloud-api`. Its 4lock-auth session is client-managed. If the host reports
+that this server needs authentication, complete the host's sign-in flow; never
+paste a bearer token into the plugin files.
 
 If the packaged runtime is installed but stopped, opt in to the supported host
 launcher with `npm run doctor -- --start-runtime`. The launcher uses the public

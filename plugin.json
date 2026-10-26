@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ai-agent-toolkit",
-  "version": "0.3.0",
-  "description": "Operate and troubleshoot local vAppCloud workflows safely through the public vappctl CLI.",
+  "version": "0.4.0",
+  "description": "Operate vAppCloud through its official API MCP and local public vappctl MCP.",
   "author": {
     "name": "vAppCloud",
     "url": "https://github.com/vappcloud"
@@ -16,7 +16,7 @@
       "reference": "./references/vappcloud-agent-reference.md",
       "interface": {
         "displayName": "vAppCloud",
-        "shortDescription": "Operate vAppCloud safely with vappctl"
+      "shortDescription": "Use vAppCloud API and local device tools"
       }
     }
   }

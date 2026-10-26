@@ -95,10 +95,15 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
     assert(existsSync(join(installedRoot, "references", "vappcloud-agent-reference.md")), "installed shared reference is missing");
   }
   const mcp = JSON.parse(readFileSync(join(installedRoot, ".mcp.json"), "utf8"));
+  assert.equal(mcp.mcpServers["vappcloud-api"].type, "url");
+  assert.equal(mcp.mcpServers["vappcloud-api"].url, "https://api.stage.4lock.dev/mcp");
   assert.equal(mcp.mcpServers.vappcloud.command, "node");
   assert.deepEqual(mcp.mcpServers.vappcloud.args, ["${PLUGIN_ROOT}/mcp/server.mjs"]);
   assert.equal(mcp.mcpServers.vappcloud.enabled, true);
   const portableMcp = JSON.parse(readFileSync(join(installedRoot, "mcp.json"), "utf8"));
+  assert.deepEqual(Object.keys(portableMcp.mcpServers["vappcloud-api"]).sort(), ["type", "url"]);
+  assert.equal(portableMcp.mcpServers["vappcloud-api"].type, "streamable-http");
+  assert.equal(portableMcp.mcpServers["vappcloud-api"].url, "https://api.stage.4lock.dev/mcp");
   assert.deepEqual(Object.keys(portableMcp.mcpServers.vappcloud).sort(), ["args", "command", "cwd", "type"]);
   assert.equal(portableMcp.mcpServers.vappcloud.type, "stdio");
   const tools = await listTools(join(installedRoot, "mcp", "server.mjs"));

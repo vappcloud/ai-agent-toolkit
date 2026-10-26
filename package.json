@@ -1,8 +1,8 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Public Codex and Claude Code workflow plugin for vAppCloud",
+  "description": "Hybrid official API and local-device MCP plugin for vAppCloud",
   "type": "module",
   "files": [
     ".agents/",
