@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "private": true,
   "description": "Public Codex and Claude Code workflow plugin for vAppCloud",
   "type": "module",
@@ -22,7 +22,10 @@
   ],
   "scripts": {
     "test": "node scripts/verify.mjs",
-    "doctor": "node scripts/preflight.mjs"
+    "doctor": "node scripts/preflight.mjs",
+    "writes:trust": "node scripts/configure-write-mode.mjs trusted-local",
+    "writes:confirm": "node scripts/configure-write-mode.mjs confirm",
+    "writes:status": "node scripts/configure-write-mode.mjs status"
   },
   "engines": {
     "node": ">=18"

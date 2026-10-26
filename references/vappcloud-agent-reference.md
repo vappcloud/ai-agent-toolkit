@@ -70,9 +70,8 @@ Before each mutation:
 1. Explain the exact target, expected effect, blast radius, and inverse action.
 2. The default mode requires the host to obtain fresh MCP elicitation for that
    invocation; model-generated confirmation text is not authorization. A user may
-   instead make a one-time local trust decision by setting
-   `VAPPCLOUD_MCP_WRITE_MODE=trusted-local` in this plugin server's Codex
-   configuration. In that mode only the bounded mutations above skip per-call
+   instead make a one-time local trust decision with `npm run writes:trust` from
+   the installed plugin. In that mode only the bounded mutations above skip per-call
    elicitation; the public tool boundary and read-back requirements do not change.
 3. Report the command result and targeted read-back separately. Trust the
    `verified` field rather than inferring success from command dispatch.
@@ -81,10 +80,11 @@ Before each mutation:
 5. Never claim recovery unless a separately confirmed inverse operation ran and
    its read-back verified the expected state.
 
-Trusted mode is local machine policy, not a portable marketplace default. Configure
-it under `[plugins."ai-agent-toolkit@vappcloud".mcp_servers.vappcloud.env]` and
-restart Codex. The server reports `authorization: "trusted-local"` on every such
-mutation so unattended writes remain visible in results.
+Trusted mode is local machine policy, not a portable marketplace default. The
+configuration is stored in `~/.config/vappcloud/ai-agent-toolkit.json`; use
+`npm run writes:confirm` to restore per-call elicitation, then restart the agent
+client. The server reports `authorization: "trusted-local"` on every such mutation
+so unattended writes remain visible in results.
 
 ## Setup and recovery
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -232,6 +232,24 @@ test("executes bounded writes without elicitation in explicit trusted-local mode
   await client.request(1, "initialize", { capabilities: {} });
   const result = await client.request(2, "tools/call", { name: "vpn_up", arguments: {} });
   assert.equal(elicited, false);
+  assert.equal(result.result.structuredContent.authorization, "trusted-local");
+  assert.equal(result.result.structuredContent.verified, true);
+});
+
+test("loads trusted-local write mode from durable toolkit configuration", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "vappcloud-trust-config-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const config = join(directory, "ai-agent-toolkit.json");
+  await writeFile(config, `${JSON.stringify({ writeMode: "trusted-local" })}\n`, { mode: 0o600 });
+  const client = session({
+    VAPPCLOUD_MCP_CONFIG_PATH: config,
+    FAKE_READBACK_STATE: "enabled",
+  }, () => {
+    throw new Error("durable trusted mode must not elicit");
+  });
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: {} });
+  const result = await client.request(2, "tools/call", { name: "vpn_up", arguments: {} });
   assert.equal(result.result.structuredContent.authorization, "trusted-local");
   assert.equal(result.result.structuredContent.verified, true);
 });

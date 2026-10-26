@@ -102,14 +102,15 @@ There is no arbitrary command,
 argument-vector, delete, remove, install, or raw extension tool.
 
 Every write requires fresh MCP elicitation by default. A user who trusts the
-local device can explicitly enable unattended bounded writes in Codex:
+local device can explicitly enable unattended bounded writes for Codex and
+Claude from the installed package:
 
-```toml
-[plugins."ai-agent-toolkit@vappcloud".mcp_servers.vappcloud.env]
-VAPPCLOUD_MCP_WRITE_MODE = "trusted-local"
+```bash
+npm run writes:trust
 ```
 
-Restart Codex after changing this setting. Trusted mode applies only to the fixed
+Restart the agent client after changing this setting. Restore per-call prompts
+with `npm run writes:confirm`. Trusted mode applies only to the fixed
 write tools listed above; it does not add arbitrary execution or destructive
 operations. Every write still performs targeted read-back and reports
 `authorization`, verification, and command errors separately.
