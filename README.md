@@ -17,7 +17,7 @@ the user's device. It is not a remote MCP listing for browser-only clients.
 ## Requirements
 
 - Node.js 18 or newer
-- `vappctl` 1.0.16 or newer on `PATH`, or `VAPPCTL_BIN` set to its absolute path
+- `vappctl` 2.2.15 or newer on `PATH`, or `VAPPCTL_BIN` set to its absolute path
 - a running local vAppCloud Node Controller
 
 Install or upgrade `vappctl` from the canonical public distribution at

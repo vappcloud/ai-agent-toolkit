@@ -2,7 +2,8 @@
 
 import { spawn } from "node:child_process";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.2.0" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.2.1" };
+const MINIMUM_VAPPCTL = [2, 2, 15];
 const VAPPCTL = process.env.VAPPCTL_BIN || "vappctl";
 const TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_TIMEOUT_MS, 30_000, 100, 120_000);
 const OUTPUT_LIMIT = boundedInteger(process.env.VAPPCLOUD_MCP_OUTPUT_LIMIT, 1_048_576, 1024, 8_388_608);
@@ -222,10 +223,11 @@ async function callTool(name, input, signal, requestId) {
   const definition = tools.find((candidate) => candidate.name === name);
   if (!definition) throw new Error(`unknown tool: ${name}`);
   validateInput(definition, input ?? {});
+  if (name !== "cli_version" && !definition.mutation) await requireSupportedVappctl(signal);
   const argv = typeof definition.argv === "function" ? definition.argv(input) : definition.argv;
   if (definition.mutation) {
     await requireUserConfirmation(definition.mutation.message(input ?? {}), signal, requestId);
-    await requireCompatibleVappctl(signal);
+    await requireSupportedVappctl(signal);
   }
   let result;
   let commandError;
@@ -258,16 +260,30 @@ async function callTool(name, input, signal, requestId) {
 }
 
 let compatibleVersion;
-async function requireCompatibleVappctl(signal) {
-  if (compatibleVersion) return;
+async function requireSupportedVappctl(signal) {
+  if (compatibleVersion) return compatibleVersion;
   const result = await runVappctl(["--version"], true, signal);
   const match = /vappctl\s+(\d+)\.(\d+)\.(\d+)/i.exec(result.output ?? "");
-  if (!match) throw new Error("write denied: cannot parse vappctl version (requires >= 1.0.16)");
-  const [major, minor, patch] = match.slice(1).map(Number);
-  if (major < 1 || (major === 1 && minor === 0 && patch < 16)) {
-    throw new Error(`write denied: vappctl ${major}.${minor}.${patch} is older than 1.0.16`);
+  if (!match) throw new Error("unsupported vappctl: cannot parse version (requires >= 2.2.15)");
+  const current = match.slice(1).map(Number);
+  const firstDifference = current.findIndex((part, index) => part !== MINIMUM_VAPPCTL[index]);
+  if (firstDifference !== -1 && current[firstDifference] < MINIMUM_VAPPCTL[firstDifference]) {
+    throw new Error(`unsupported vappctl: ${current.join(".")} is older than ${MINIMUM_VAPPCTL.join(".")}`);
   }
-  compatibleVersion = `${major}.${minor}.${patch}`;
+  compatibleVersion = current.join(".");
+  return compatibleVersion;
+}
+
+function classifyError(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  let kind = "command_failed";
+  if (/not implemented for (this|the) (host )?platform/i.test(message)) kind = "unsupported_platform";
+  else if (/VAPPCLOUD_ACCESS_KEY_ID.*non-empty temporary credential/i.test(message)) kind = "missing_federated_credentials";
+  else if (/trust directory .*No such file or directory/i.test(message)) kind = "unsupported_composition";
+  else if (/unsupported vappctl/i.test(message)) kind = "incompatible_cli";
+  else if (/not found|no such/i.test(message)) kind = "not_found";
+  else if (/controller unavailable|could not connect|connection refused/i.test(message)) kind = "controller_unavailable";
+  return { kind, message };
 }
 
 let clientCapabilities = {};
@@ -352,8 +368,10 @@ async function handle(message) {
     try {
       write({ jsonrpc: "2.0", id: message.id, result: await callTool(message.params?.name, message.params?.arguments, controller.signal, message.id) });
     } catch (error) {
+      const classified = classifyError(error);
       write({ jsonrpc: "2.0", id: message.id, result: {
-        content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }],
+        content: [{ type: "text", text: classified.message }],
+        structuredContent: { error: classified },
         isError: true,
       } });
     } finally {
