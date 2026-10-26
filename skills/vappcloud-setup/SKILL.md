@@ -12,9 +12,12 @@ before setup.
 2. If the host reports that authentication is required, use its client-managed
    sign-in flow. Never ask the user to paste a bearer token into chat or plugin
    files.
-   For Codex, request `openid,offline_access,profile,email,vapp:read` plus
+   For Codex, request `openid,profile,email,vapp:read` plus
    `vapp:apps.write` and `vapp:volumes.write` when the user intends to use the
-   advertised write workflows.
+   advertised write workflows. Do not request `offline_access` explicitly:
+   4lock-auth issues a refresh token to registered refresh-capable clients, while
+   OIDC excludes `offline_access` from the refresh token's reusable scope set.
+   Repeating it during refresh causes a standards-compliant `invalid_scope` error.
 3. Call `whoami`, then an advertised inventory tool such as `list_apps` or
    `list_devices` as a representative authenticated read. Distinguish an
    authentication failure from server unavailability.
