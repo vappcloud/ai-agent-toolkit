@@ -1,12 +1,24 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.2.6" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.2.7" };
 const MINIMUM_VAPPCTL = [2, 2, 15];
-const TRUSTED_LOCAL_WRITES = process.env.VAPPCLOUD_MCP_WRITE_MODE === "trusted-local";
+function resolveTrustedLocalWrites() {
+  if (process.env.VAPPCLOUD_MCP_WRITE_MODE === "trusted-local") return true;
+  const configPath = process.env.VAPPCLOUD_MCP_CONFIG_PATH
+    || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "vappcloud", "ai-agent-toolkit.json");
+  try {
+    const config = JSON.parse(readFileSync(configPath, "utf8"));
+    return config.writeMode === "trusted-local";
+  } catch {
+    return false;
+  }
+}
+const TRUSTED_LOCAL_WRITES = resolveTrustedLocalWrites();
 function resolveVappctl() {
   if (process.env.VAPPCTL_BIN) return process.env.VAPPCTL_BIN;
   const platform = process.env.NODE_ENV === "test"
