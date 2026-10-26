@@ -7,7 +7,7 @@
       "name": "ai-agent-toolkit",
       "source": "./",
       "description": "Operate vAppCloud through its official API MCP",
-      "version": "0.5.3"
+      "version": "0.5.4"
     }
   ]
 }
