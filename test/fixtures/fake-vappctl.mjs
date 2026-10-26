@@ -17,6 +17,15 @@ if (mode === "hang") {
 } else if (mode === "error") {
   process.stderr.write(process.env.FAKE_VAPPCTL_ERROR || "command failed");
   process.exitCode = 1;
+} else if (process.env.FAKE_STATUS_FAILURES_FILE && argv.includes("status")) {
+  const remaining = Number.parseInt(readFileSync(process.env.FAKE_STATUS_FAILURES_FILE, "utf8"), 10);
+  if (remaining > 0) {
+    writeFileSync(process.env.FAKE_STATUS_FAILURES_FILE, String(remaining - 1));
+    process.stderr.write("controller unavailable");
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(JSON.stringify({ argv }));
+  }
 } else if (process.env.FAKE_STATUS_FAIL_UNTIL_FILE && argv.includes("status") && !existsSync(process.env.FAKE_STATUS_FAIL_UNTIL_FILE)) {
   process.stderr.write("controller unavailable");
   process.exitCode = 1;

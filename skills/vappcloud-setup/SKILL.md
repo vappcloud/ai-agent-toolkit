@@ -30,7 +30,9 @@ a reversible write check (`--write-check=app:<id-or-name>`).
    and must not be used for production or automatic updates. Follow the
    published `INSTALL.md`; never trust its certificate silently.
 3. Call `version` and `device_status`. If the CLI exists but the Node Controller is unavailable, report that the
-   local vAppCloud runtime must be running. Do not request cloud secrets or a
-   direct API token.
+   local vAppCloud runtime must be running. `--start-runtime` launches the
+   supported product and waits up to 30 seconds for controller readiness; a
+   launcher invocation alone is not runtime success. Do not request cloud
+   secrets or a direct API token.
 4. Finish with the detected versions and whether read-only tools are ready. Do
    not perform a mutation during setup.

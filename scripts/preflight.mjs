@@ -36,6 +36,18 @@ const writeArg = process.argv.find((value) => value.startsWith("--write-check=")
 const writeTarget = writeArg?.slice("--write-check=".length);
 const results = [];
 
+function boundedInteger(value, fallback, minimum, maximum) {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isSafeInteger(parsed) && parsed >= minimum && parsed <= maximum ? parsed : fallback;
+}
+
+const runtimeStartTimeoutMs = boundedInteger(
+  process.env.VAPPCLOUD_RUNTIME_START_TIMEOUT_MS,
+  process.env.NODE_ENV === "test" ? 1_000 : 30_000,
+  100,
+  120_000,
+);
+
 function record(name, status, detail) {
   results.push({ name, status, detail });
   if (!json) console.log(`${status.padEnd(5)} ${name}: ${detail}`);
@@ -160,6 +172,21 @@ async function launchRuntime() {
   child.unref();
 }
 
+async function waitForRuntime() {
+  const deadline = Date.now() + runtimeStartTimeoutMs;
+  let lastError;
+  do {
+    try {
+      return await vapp(["status"]);
+    } catch (error) {
+      lastError = error;
+      if (Date.now() >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, process.env.NODE_ENV === "test" ? 10 : 250));
+    }
+  } while (Date.now() < deadline);
+  throw new Error(`controller did not become ready within ${runtimeStartTimeoutMs}ms: ${lastError?.message ?? "unknown error"}`);
+}
+
 function mcpSession(confirm) {
   const child = spawn(process.execPath, [join(root, "mcp", "server.mjs")], {
     env: { ...process.env, VAPPCTL_BIN: vappctl },
@@ -239,9 +266,8 @@ async function main() {
     }
     try {
       await launchRuntime();
-      record("runtime-start", "PASS", "supported platform launcher invoked");
-      await new Promise((resolve) => setTimeout(resolve, process.env.NODE_ENV === "test" ? 10 : 2000));
-      await vapp(["status"]);
+      record("runtime-start", "PASS", "supported platform launcher invoked; awaiting controller readiness");
+      await waitForRuntime();
       record("runtime", "PASS", "Node Controller reachable after start");
     } catch (startError) {
       record("runtime", "FAIL", `start failed: ${startError.message}`);
@@ -268,7 +294,7 @@ async function main() {
     const initialized = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: { elicitation: {} },
-      clientInfo: { name: "ai-agent-toolkit-preflight", version: "0.2.1" },
+      clientInfo: { name: "ai-agent-toolkit-preflight", version: "0.2.2" },
     });
     if (initialized.error) throw new Error(initialized.error.message);
     record("mcp-handshake", "PASS", initialized.result.serverInfo.name);

@@ -2,4 +2,6 @@
 
 import { writeFileSync } from "node:fs";
 
-writeFileSync(process.env.FAKE_STATUS_FAIL_UNTIL_FILE, "ready");
+if (process.env.FAKE_STATUS_FAIL_UNTIL_FILE) {
+  writeFileSync(process.env.FAKE_STATUS_FAIL_UNTIL_FILE, "ready");
+}

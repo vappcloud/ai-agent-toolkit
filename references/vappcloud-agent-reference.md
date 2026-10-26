@@ -85,6 +85,8 @@ checks the CLI, controller, available auth/VPN state, MCP initialize handshake,
 and a representative read. `--start-runtime`, `--enable-vpn`, and
 `--write-check=app:<id-or-name>` are explicit opt-ins; write checks require a
 disposable application and separately confirm both mutation and recovery.
+Runtime startup waits for controller readiness and must not be reported as
+successful merely because the platform launcher returned.
 
 If the CLI is missing, obtain the current signed vAppCloud distribution from
 <https://download.4lock.dev>. The public release protocol discovers the chosen
