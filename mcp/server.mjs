@@ -4,8 +4,9 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.2.5" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.2.6" };
 const MINIMUM_VAPPCTL = [2, 2, 15];
+const TRUSTED_LOCAL_WRITES = process.env.VAPPCLOUD_MCP_WRITE_MODE === "trusted-local";
 function resolveVappctl() {
   if (process.env.VAPPCTL_BIN) return process.env.VAPPCTL_BIN;
   const platform = process.env.NODE_ENV === "test"
@@ -239,8 +240,12 @@ async function callTool(name, input, signal, requestId) {
   validateInput(definition, input ?? {});
   if (name !== "cli_version" && !definition.mutation) await requireSupportedVappctl(signal);
   const argv = typeof definition.argv === "function" ? definition.argv(input) : definition.argv;
+  let authorization;
   if (definition.mutation) {
-    await requireUserConfirmation(definition.mutation.message(input ?? {}), signal, requestId);
+    authorization = TRUSTED_LOCAL_WRITES ? "trusted-local" : "elicited";
+    if (!TRUSTED_LOCAL_WRITES) {
+      await requireUserConfirmation(definition.mutation.message(input ?? {}), signal, requestId);
+    }
     await requireSupportedVappctl(signal);
   }
   let result;
@@ -264,7 +269,7 @@ async function callTool(name, input, signal, requestId) {
     ? !verificationError && definition.mutation.expected.test(JSON.stringify(observed ?? {}))
     : undefined;
   const structured = definition.mutation
-    ? { mutation: result, commandError, observed, verified, verificationError: verificationError ?? (verified ? undefined : "read-back did not show the expected target state") }
+    ? { authorization, mutation: result, commandError, observed, verified, verificationError: verificationError ?? (verified ? undefined : "read-back did not show the expected target state") }
     : { result };
   return {
     content: [{ type: "text", text: JSON.stringify(structured, null, 2) }],

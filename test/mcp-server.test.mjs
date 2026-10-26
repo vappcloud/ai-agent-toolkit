@@ -219,6 +219,23 @@ test("denies writes when the client has no elicitation capability", async (t) =>
   await assert.rejects(readFile(log, "utf8"), /ENOENT/);
 });
 
+test("executes bounded writes without elicitation in explicit trusted-local mode", async (t) => {
+  let elicited = false;
+  const client = session({
+    VAPPCLOUD_MCP_WRITE_MODE: "trusted-local",
+    FAKE_READBACK_STATE: "enabled",
+  }, () => {
+    elicited = true;
+    return { action: "decline" };
+  });
+  t.after(() => client.close());
+  await client.request(1, "initialize", { capabilities: {} });
+  const result = await client.request(2, "tools/call", { name: "vpn_up", arguments: {} });
+  assert.equal(elicited, false);
+  assert.equal(result.result.structuredContent.authorization, "trusted-local");
+  assert.equal(result.result.structuredContent.verified, true);
+});
+
 test("denies writes when the user declines", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "vappcloud-denial-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
