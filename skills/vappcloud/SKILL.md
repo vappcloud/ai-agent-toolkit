@@ -21,10 +21,11 @@ return structured output.
 4. Do not invent extension operations, pass shell commands, call direct service
    endpoints, request tokens, or inspect private implementation files.
 5. For a supported write, explain the exact target, blast radius, and inverse
-   recovery action. Call the mutation tool only when MCP elicitation is available;
-   the host must ask the user directly during that tool call. Never substitute a
-   phrase supplied by the model for elicitation.
-6. Report both the mutation result and read-back. If read-back fails, state that
+   recovery action. By default, call the mutation tool only when MCP elicitation
+   is available and let the host ask the user directly. When the user has
+   explicitly enabled `VAPPCLOUD_MCP_WRITE_MODE=trusted-local` in the plugin's
+   local MCP configuration, bounded writes may run without per-call elicitation.
+6. Report the returned `authorization` mode, mutation result, and read-back. If read-back fails, state that
    the change may have occurred but is unverified. Never claim rollback unless a
    separately elicited inverse operation succeeded and was read back.
 7. Do not install, delete, resize, copy files, execute commands, stream without a
