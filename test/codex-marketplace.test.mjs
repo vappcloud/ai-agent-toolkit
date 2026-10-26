@@ -73,6 +73,9 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
     assert.match(skillText, /\.\.\/\.\.\/references\/vappcloud-agent-reference\.md/);
     assert(existsSync(join(installedRoot, "references", "vappcloud-agent-reference.md")), "installed shared reference is missing");
   }
+  const setupSkill = readFileSync(join(installedRoot, "skills", "vappcloud-setup", "SKILL.md"), "utf8");
+  assert.match(setupSkill, /openid,profile,email,vapp:read/);
+  assert.doesNotMatch(setupSkill, /request `openid,offline_access/);
   const mcp = JSON.parse(readFileSync(join(installedRoot, ".mcp.json"), "utf8"));
   assert.equal(mcp.mcpServers["vappcloud-api"].type, "streamable-http");
   assert.equal(mcp.mcpServers["vappcloud-api"].url, "https://api.stage.4lock.dev/mcp");
