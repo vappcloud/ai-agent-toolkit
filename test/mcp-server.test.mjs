@@ -70,7 +70,7 @@ test("lists bounded read and write tools and executes structured reads", async (
     "cli_version", "version", "device_status", "device_profile", "device_diagnostics",
     "apps_list", "apps_ps", "app_inspect", "app_health", "app_stats", "app_ports", "app_logs",
     "vmm_list", "vmm_status", "vmm_images", "vmm_image_inspect",
-    "marketplace_list", "marketplace_inspect",
+    "marketplace_list", "marketplace_inspect", "marketplace_install", "marketplace_uninstall",
     "vpn_status", "vpn_doctor", "mesh_status", "mesh_peers", "mesh_flows",
     "gpu_list", "gpu_doctor", "gpu_metrics", "iam_caller_identity",
     "upgrade_status", "upgrade_check", "upgrade_list",
@@ -79,6 +79,7 @@ test("lists bounded read and write tools and executes structured reads", async (
   ]);
   assert(listed.result.tools.some((tool) => tool.name === "device_status" && tool.annotations.readOnlyHint));
   assert(listed.result.tools.some((tool) => tool.name === "app_pause" && !tool.annotations.readOnlyHint));
+  assert(listed.result.tools.some((tool) => tool.name === "marketplace_uninstall" && tool.annotations.destructiveHint));
   assert(!listed.result.tools.some((tool) => /shell|exec|remove|delete/.test(tool.name)));
   const called = await client.request(2, "tools/call", { name: "device_status", arguments: {} });
   assert.deepEqual(called.result.structuredContent.result.argv, ["--output", "json", "status"]);
@@ -112,11 +113,18 @@ test("all writes map to fixed argv and targeted read-back", async (t) => {
     ["app_unpause", { app: "demo" }, "running", ["unpause", "demo"], ["inspect", "demo", "--format", "json"]],
     ["vmm_start", { vmm_id: "vmm-demo" }, "running", ["vmm", "start", "vmm-demo"], ["vmm", "status", "vmm-demo", "--format", "json"]],
     ["vmm_stop", { vmm_id: "vmm-demo" }, "stopped", ["vmm", "stop", "vmm-demo"], ["vmm", "status", "vmm-demo", "--format", "json"]],
+    ["marketplace_install", { app_id: 1, version_id: 4, name: "e2e-nginx" }, "e2e-nginx",
+      ["marketplace", "install", "--app-id", "1", "--version-id", "4", "--name", "e2e-nginx", "--replica-count", "1", "--load-balancing-policy", "round_robin", "--cpu", "1", "--ram-mb", "1024", "--disk-gb", "4"],
+      ["ps", "--all", "--format", "json"]],
+    ["marketplace_uninstall", { instance_id: "vapp-e2e", disposable: true }, "absent",
+      ["marketplace", "uninstall", "--instance-id", "vapp-e2e"], ["ps", "--all", "--format", "json"]],
     ["vpn_up", {}, "enabled", ["vpn", "up"], ["vpn", "status", "--format", "json"]],
     ["vpn_down", {}, "disabled", ["vpn", "down"], ["vpn", "status", "--format", "json"]],
   ];
   for (const [name, arguments_, state, mutationArgv, readbackArgv] of cases) {
-    const client = session({ FAKE_READBACK_STATE: state }, () => ({ action: "accept", content: { confirm: true } }));
+    const environment = { FAKE_READBACK_STATE: state };
+    if (name === "marketplace_install") environment.FAKE_MARKETPLACE_NAME = state;
+    const client = session(environment, () => ({ action: "accept", content: { confirm: true } }));
     t.after(() => client.close());
     await client.request(100, "initialize", { capabilities: { elicitation: {} } });
     const result = await client.request(101, "tools/call", { name, arguments: arguments_ });
@@ -171,6 +179,12 @@ test("validates tool inputs server-side", async (t) => {
   assert.match(missing.result.content[0].text, /missing required/);
   const wrong = await client.request(2, "tools/call", { name: "marketplace_inspect", arguments: { app_id: "1" } });
   assert.equal(wrong.result.isError, true);
+  const unsafe = await client.request(3, "tools/call", {
+    name: "marketplace_uninstall",
+    arguments: { instance_id: "vapp-e2e", disposable: false },
+  });
+  assert.equal(unsafe.result.isError, true);
+  assert.match(unsafe.result.content[0].text, /disposable must be true/);
 });
 
 test("rejects operational tools when vappctl is older than the advertised surface", async (t) => {
@@ -270,6 +284,21 @@ test("verifies structured VPN route booleans", async (t) => {
     assert.equal(result.result.structuredContent.verified, true);
     client.close();
   }
+});
+
+test("stops marketplace install polling on a terminal progress failure", async (t) => {
+  const client = session({
+    VAPPCLOUD_MCP_WRITE_MODE: "trusted-local",
+    FAKE_MARKETPLACE_NAME: "e2e-nginx",
+    FAKE_MARKETPLACE_FAILURE: "Capacity check failed: insufficient protected capacity",
+  });
+  t.after(() => client.close());
+  const result = await client.request(1, "tools/call", {
+    name: "marketplace_install",
+    arguments: { app_id: 1, version_id: 4, name: "e2e-nginx" },
+  });
+  assert.equal(result.result.structuredContent.verified, false);
+  assert.match(result.result.structuredContent.verificationError, /insufficient protected capacity/);
 });
 
 test("denies writes when the user declines", async (t) => {

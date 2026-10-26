@@ -34,6 +34,17 @@ if (mode === "hang") {
   process.exitCode = 1;
 } else if (process.env.FAKE_STRUCTURED_VPN_ROUTE && argv.includes("vpn") && argv.includes("status")) {
   process.stdout.write(JSON.stringify({ nodes: [{ host_route: process.env.FAKE_STRUCTURED_VPN_ROUTE === "up" }] }));
+} else if (process.env.FAKE_MARKETPLACE_NAME && argv.includes("ps")) {
+  process.stdout.write(JSON.stringify({
+    argv,
+    apps: [{
+      app_id: 410,
+      name: process.env.FAKE_MARKETPLACE_NAME,
+      state: process.env.FAKE_MARKETPLACE_FAILURE ? "installing" : "running",
+      status: process.env.FAKE_MARKETPLACE_FAILURE ? "inProgress" : "success",
+      message: process.env.FAKE_MARKETPLACE_FAILURE || "",
+    }],
+  }));
 } else {
   if (process.env.FAKE_STATE_FILE && argv.includes("pause")) writeFileSync(process.env.FAKE_STATE_FILE, "paused");
   if (process.env.FAKE_STATE_FILE && argv.includes("unpause")) writeFileSync(process.env.FAKE_STATE_FILE, "running");

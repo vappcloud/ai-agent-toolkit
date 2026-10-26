@@ -11,8 +11,9 @@ skills in this package. Read it before invoking the `vappcloud` MCP server.
 - Never request credentials or tokens, connect directly to daemon sockets or
   service endpoints, inspect private implementation repositories, or construct
   arbitrary commands or argument vectors.
-- Do not delete applications, data, volumes, VMMs, images, marketplace
-  instances, or cloud records.
+- Do not delete applications, data, volumes, VMMs, images, or cloud records.
+  Marketplace uninstall is allowed only for an instance explicitly marked
+  disposable by the caller and must be verified absent afterward.
 
 ## Read workflow
 
@@ -33,7 +34,8 @@ skills in this package. Read it before invoking the `vappcloud` MCP server.
 | Start, stop, restart, pause, or resume an app | `app_inspect` | Matching confirmed mutation, then trust its targeted read-back |
 | Inspect VMMs and boot images | `vmm_list` or `vmm_images` | `vmm_status` or `vmm_image_inspect` |
 | Start or stop a VMM | `vmm_status` | Matching confirmed mutation, then trust its targeted read-back |
-| Browse the cloud marketplace | `marketplace_list` | `marketplace_inspect` |
+| Browse or install from the cloud marketplace | `marketplace_list` | `marketplace_inspect`, then bounded `marketplace_install` |
+| Remove a disposable marketplace test instance | `apps_ps` | `marketplace_uninstall` with `disposable: true` |
 | Diagnose private networking | `vpn_status`, `mesh_status` | `vpn_doctor`, `mesh_peers`, or `mesh_flows` |
 | Enable or disable host VPN routes | `vpn_status` | Matching confirmed mutation, then `vpn_doctor` if verification fails |
 | Inspect GPU support | `gpu_list` | `gpu_doctor` or one-shot `gpu_metrics` |
@@ -54,17 +56,18 @@ and `unsupported_composition` describe unavailable capabilities; they do not by
 themselves mean that the controller is unhealthy. `incompatible_cli` requires a
 supported vAppCloud upgrade before other operational tools are used.
 
-The skill intentionally does not expose marketplace install/uninstall, app or
-VMM deletion, volume/image removal, image pulls, Compose changes, upgrades,
-resize, file copy, arbitrary execution, raw extension calls, or authentication
-changes. Those workflows can create, destroy, replace, disclose, or execute
-user-controlled content and do not have a uniformly safe inverse. Explain the
-boundary instead of synthesizing a command.
+Marketplace installation is deliberately fixed to one replica, round-robin load
+balancing, 1 CPU, 1024 MiB RAM, and 4 GiB disk; it does not accept arbitrary settings JSON, secrets, or resource
+overrides. Marketplace uninstall requires `disposable: true`. The skill does not
+expose general app or VMM deletion, volume/image removal, image pulls, Compose
+changes, upgrades, resize, file copy, arbitrary execution, raw extension calls,
+or authentication changes. Explain the boundary instead of synthesizing a command.
 
 ## Bounded writes
 
-The only supported mutations are `app_start`, `app_stop`, `app_restart`,
-`app_pause`, `app_unpause`, `vmm_start`, `vmm_stop`, `vpn_up`, and `vpn_down`.
+The supported mutations are `marketplace_install`, `marketplace_uninstall`,
+`app_start`, `app_stop`, `app_restart`, `app_pause`, `app_unpause`, `vmm_start`,
+`vmm_stop`, `vpn_up`, and `vpn_down`.
 Before each mutation:
 
 1. Explain the exact target, expected effect, blast radius, and inverse action.

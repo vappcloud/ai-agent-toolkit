@@ -1,6 +1,6 @@
 ---
 name: vappcloud
-description: Operate and troubleshoot a local vAppCloud device through public vappctl. Covers device, application, VMM, marketplace, VPN, mesh, GPU, IAM identity, and upgrade inspection plus confirmed reversible app, VMM, and VPN lifecycle changes.
+description: Operate and troubleshoot a local vAppCloud device through public vappctl. Covers device, application, VMM, bounded marketplace installation, VPN, mesh, GPU, IAM identity, and upgrade inspection plus verified lifecycle changes.
 ---
 
 # vAppCloud inspection
@@ -28,6 +28,7 @@ return structured output.
 6. Report the returned `authorization` mode, mutation result, and read-back. If read-back fails, state that
    the change may have occurred but is unverified. Never claim rollback unless a
    separately elicited inverse operation succeeded and was read back.
-7. Do not install, delete, resize, copy files, execute commands, stream without a
-   bound, or change authentication through this skill. Do not construct arbitrary
-   argument vectors or extension operations.
+7. Marketplace installation is limited to one fixed replica with round-robin load
+   balancing. Uninstall only an instance explicitly identified as disposable.
+   Do not resize, copy files, execute commands, stream without a bound, change
+   authentication, or construct arbitrary argument vectors or extension operations.

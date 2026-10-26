@@ -96,10 +96,11 @@ managed auth check as a warning. Automated tests mock these lifecycle boundaries
 they do not access cloud credentials or persistent cloud data.
 
 The MCP process limits each `vappctl` call to 30 seconds and 1 MiB per output
-stream. Supported writes are deliberately narrow: start/stop/restart or
-pause/resume one application, start/stop one VMM, and enable/disable VPN routes.
-There is no arbitrary command,
-argument-vector, delete, remove, install, or raw extension tool.
+stream. Supported writes are deliberately narrow: install one marketplace app
+with fixed safe defaults (one replica, round-robin, 1 CPU, 1024 MiB RAM, 4 GiB disk), uninstall an explicitly disposable marketplace instance,
+start/stop/restart or pause/resume one application, start/stop one VMM, and
+enable/disable VPN routes. There is no arbitrary command, argument-vector,
+general delete/remove, settings JSON, secret injection, or raw extension tool.
 
 Every write requires fresh MCP elicitation by default. A user who trusts the
 local device can explicitly enable unattended bounded writes for Codex and
@@ -117,6 +118,11 @@ operations. Every write still performs targeted read-back and reports
 
 ## Write impact and recovery
 
+- `marketplace_install` installs one named instance with one replica and
+  round-robin load balancing; recover a disposable test instance with
+  `marketplace_uninstall`.
+- `marketplace_uninstall` removes only an instance passed with `disposable: true`;
+  reinstall it from the same marketplace app/version if recovery is needed.
 - `app_pause` freezes one application's processes; recover with `app_unpause`.
 - `app_unpause` resumes execution; recover with `app_pause` if needed.
 - `app_start` starts one stopped application; recover with `app_stop`.

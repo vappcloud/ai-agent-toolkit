@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.2.8" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.3.0" };
 const MINIMUM_VAPPCTL = [2, 2, 15];
 function resolveTrustedLocalWrites() {
   if (process.env.VAPPCLOUD_MCP_WRITE_MODE === "trusted-local") return true;
@@ -36,6 +36,8 @@ const TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_TIMEOUT_MS, 30_000, 
 const OUTPUT_LIMIT = boundedInteger(process.env.VAPPCLOUD_MCP_OUTPUT_LIMIT, 1_048_576, 1024, 8_388_608);
 const ELICITATION_TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_ELICITATION_TIMEOUT_MS, 60_000, 100, 300_000);
 const targetSchema = { type: "string", minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" };
+const positiveIntegerSchema = { type: "integer", minimum: 1 };
+const disposableSchema = { type: "boolean", const: true, description: "Must be true; confirms the instance is disposable." };
 
 const tools = [
   define("cli_version", "Show the installed public vappctl CLI version.", {}, ["--version"], { raw: true }),
@@ -60,6 +62,43 @@ const tools = [
     "Inspect one cloud marketplace application.",
     { app_id: { type: "integer", minimum: 1, description: "Marketplace application ID" } },
     ({ app_id }) => ["marketplace", "inspect", "--app-id", String(app_id)],
+  ),
+  defineMutation(
+    "marketplace_install",
+    "Install one marketplace application with one replica and round-robin load balancing.",
+    { app_id: positiveIntegerSchema, version_id: positiveIntegerSchema, name: targetSchema },
+    ({ app_id, version_id, name }) => [
+      "marketplace", "install", "--app-id", String(app_id), "--version-id", String(version_id),
+      "--name", name, "--replica-count", "1", "--load-balancing-policy", "round_robin",
+      "--cpu", "1", "--ram-mb", "1024", "--disk-gb", "4",
+    ],
+    ({ app_id, version_id, name }) => `Install marketplace app ${app_id}, version ${version_id}, as '${name}' with one replica?`,
+    () => ["ps", "--all", "--format", "json"],
+    (observed, { name }) => {
+      const instance = findObjectWithValue(observed, name);
+      return Boolean(instance && /running|installed|healthy|complete|success/i.test(JSON.stringify(instance)));
+    },
+    {
+      readbackAttempts: 60,
+      readbackDelayMs: 1_000,
+      idempotentHint: false,
+      terminalFailure: (observed, { name }) => {
+        const instance = findObjectWithValue(observed, name);
+        return instance && /failed|insufficient|error/i.test(String(instance.message ?? ""))
+          ? String(instance.message)
+          : undefined;
+      },
+    },
+  ),
+  defineMutation(
+    "marketplace_uninstall",
+    "Uninstall one explicitly disposable marketplace application instance.",
+    { instance_id: targetSchema, disposable: disposableSchema },
+    ({ instance_id }) => ["marketplace", "uninstall", "--instance-id", instance_id],
+    ({ instance_id }) => `Uninstall disposable marketplace instance '${instance_id}'? Its workloads and instance-local data will be removed.`,
+    () => ["ps", "--all", "--format", "json"],
+    (observed, { instance_id }) => !findObjectWithValue(observed, instance_id, { normalize: true, ignoreTerminalProgress: true }),
+    { readbackAttempts: 30, readbackDelayMs: 1_000, destructiveHint: true, idempotentHint: false },
   ),
   define("vpn_status", "Show per-VMM overlay addresses, host routes, and SSH reachability.", {}, ["vpn", "status"]),
   define("vpn_doctor", "Run VPN readiness checks and return remediation hints.", {}, ["vpn", "doctor"]),
@@ -122,14 +161,21 @@ function define(name, description, properties, argv, options = {}) {
   };
 }
 
-function defineMutation(name, description, properties, argv, message, readback, expected) {
+function defineMutation(name, description, properties, argv, message, readback, expected, options = {}) {
   const definition = define(name, description, properties, argv, {
-    mutation: { message, readback, expected },
+    mutation: {
+      message,
+      readback,
+      expected,
+      terminalFailure: options.terminalFailure,
+      readbackAttempts: options.readbackAttempts ?? 1,
+      readbackDelayMs: options.readbackDelayMs ?? 0,
+    },
   });
   definition.annotations = {
     readOnlyHint: false,
-    destructiveHint: false,
-    idempotentHint: true,
+    destructiveHint: options.destructiveHint ?? false,
+    idempotentHint: options.idempotentHint ?? true,
     openWorldHint: false,
   };
   return definition;
@@ -151,6 +197,9 @@ function validateInput(definition, input) {
     if (schema.type === "integer" && (!Number.isSafeInteger(input[key]) || input[key] < (schema.minimum ?? 0))) {
       throw new Error(`${key} must be an integer >= ${schema.minimum ?? 0}`);
     }
+    if (schema.type === "boolean" && (typeof input[key] !== "boolean" || (schema.const !== undefined && input[key] !== schema.const))) {
+      throw new Error(`${key} must be ${schema.const ?? "a boolean"}`);
+    }
     if (schema.type === "string" && (typeof input[key] !== "string"
       || input[key].length < (schema.minLength ?? 0)
       || input[key].length > (schema.maxLength ?? Number.MAX_SAFE_INTEGER)
@@ -159,6 +208,47 @@ function validateInput(definition, input) {
       throw new Error(`${key} must be a string between ${schema.minLength ?? 0} and ${schema.maxLength ?? "unbounded"} characters`);
     }
   }
+}
+
+function findObjectWithValue(value, expected, options = {}) {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findObjectWithValue(item, expected, options);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!value || typeof value !== "object") return undefined;
+  const terminalProgress = value.source === "progress" && /failed|insufficient|error/i.test(String(value.message ?? ""));
+  const matches = Object.values(value).some((item) => options.normalize
+    ? String(item) === String(expected)
+    : item === expected);
+  if (matches && !(options.ignoreTerminalProgress && terminalProgress)) return value;
+  for (const item of Object.values(value)) {
+    const found = findObjectWithValue(item, expected, options);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function verifyReadback(mutation, observed, input) {
+  if (typeof mutation.expected === "function") return mutation.expected(observed, input);
+  return mutation.expected.test(JSON.stringify(observed ?? {}));
+}
+
+function delay(milliseconds, signal) {
+  if (!milliseconds) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer);
+      reject(new Error("read-back cancelled by client"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", abort, { once: true });
+  });
 }
 
 async function runVappctl(argv, raw, signal) {
@@ -270,16 +360,28 @@ async function callTool(name, input, signal, requestId) {
   }
   let observed;
   let verificationError;
+  let verified;
   if (definition.mutation) {
-    try {
-      observed = await runVappctl(definition.mutation.readback(input ?? {}), false, signal);
-    } catch (error) {
-      verificationError = error instanceof Error ? error.message : String(error);
+    for (let attempt = 1; attempt <= definition.mutation.readbackAttempts; attempt += 1) {
+      try {
+        observed = await runVappctl(definition.mutation.readback(input ?? {}), false, signal);
+        const terminalFailure = definition.mutation.terminalFailure?.(observed, input ?? {});
+        if (terminalFailure) {
+          verificationError = terminalFailure;
+          verified = false;
+          break;
+        }
+        verified = verifyReadback(definition.mutation, observed, input ?? {});
+        verificationError = undefined;
+        if (verified) break;
+      } catch (error) {
+        verificationError = error instanceof Error ? error.message : String(error);
+      }
+      if (attempt < definition.mutation.readbackAttempts) {
+        await delay(definition.mutation.readbackDelayMs, signal);
+      }
     }
   }
-  const verified = definition.mutation
-    ? !verificationError && definition.mutation.expected.test(JSON.stringify(observed ?? {}))
-    : undefined;
   const structured = definition.mutation
     ? { authorization, mutation: result, commandError, observed, verified, verificationError: verificationError ?? (verified ? undefined : "read-back did not show the expected target state") }
     : { result };
