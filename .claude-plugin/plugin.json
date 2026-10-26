@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Operate and troubleshoot local vAppCloud workflows safely through the public vappctl CLI.",
   "author": { "name": "vAppCloud" },
   "repository": "https://github.com/vappcloud/ai-agent-toolkit",
