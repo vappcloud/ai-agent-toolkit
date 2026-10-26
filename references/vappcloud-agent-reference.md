@@ -24,10 +24,13 @@ lead to token handling inside the skill.
 
 ## Read workflow
 
-1. Call `health_check`.
-2. Use `list_accounts` and `get_account` for account state.
-3. Use `list_devices` and `get_device` for registered-device state.
-4. Correlate account and device identifiers before drawing conclusions.
+1. Call `whoami` to verify the authenticated principal and account context.
+2. Discover the live tool catalog; do not assume removed legacy tools such as
+   `health_check` or `list_accounts` still exist.
+3. Use the narrowest advertised inventory tool, such as `list_apps`,
+   `list_devices`, `list_volumes`, or `get_account_overview`.
+4. Correlate account, application, device, and volume identifiers before drawing
+   conclusions.
 5. Report absent, stale, unavailable, unauthorized, or ambiguous results.
 
 Use the server-advertised resources when needed: the OpenAPI specification, API
@@ -39,6 +42,10 @@ prompts for device triage and audits when they match the user's request.
 Official API writes are governed by the live server's advertised tool schema,
 role checks, confirmation fields, and server-side policy. Never assume a write
 tool exists based only on this document.
+
+Current writes use a two-step plan/apply protocol. Discover the live schemas for
+`plan_install`, `plan_app_action`, `plan_set_inputs`, or `plan_volume`, then pass
+the returned plan token to `apply_plan`. Never construct a plan token yourself.
 
 Before any write:
 

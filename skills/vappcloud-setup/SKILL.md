@@ -12,8 +12,12 @@ before setup.
 2. If the host reports that authentication is required, use its client-managed
    sign-in flow. Never ask the user to paste a bearer token into chat or plugin
    files.
-3. Call `health_check`, then `list_accounts` as a representative authenticated
-   read. Distinguish an authentication failure from server unavailability.
-4. Report the server version when available and whether account/device tools,
+   For Codex, request `openid,offline_access,profile,email,vapp:read` plus
+   `vapp:apps.write` and `vapp:volumes.write` when the user intends to use the
+   advertised write workflows.
+3. Call `whoami`, then an advertised inventory tool such as `list_apps` or
+   `list_devices` as a representative authenticated read. Distinguish an
+   authentication failure from server unavailability.
+4. Report the server version when available and whether inventory/diagnostic tools,
    resources, and prompts were discovered. Do not mutate platform state during
    setup.

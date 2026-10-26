@@ -34,7 +34,7 @@ Claude Code:
 
 Restart the client after installation or upgrade. Confirm that `vappcloud-api`
 is discovered, complete the host-managed sign-in flow when prompted, then call
-`health_check` and `list_accounts`.
+`whoami` and an advertised inventory read such as `list_apps`.
 
 ## Verify the package
 
