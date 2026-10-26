@@ -294,7 +294,7 @@ async function main() {
     const initialized = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: { elicitation: {} },
-      clientInfo: { name: "ai-agent-toolkit-preflight", version: "0.2.2" },
+      clientInfo: { name: "ai-agent-toolkit-preflight", version: "0.2.3" },
     });
     if (initialized.error) throw new Error(initialized.error.message);
     record("mcp-handshake", "PASS", initialized.result.serverInfo.name);
