@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.3.0" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.4.0" };
 const MINIMUM_VAPPCTL = [2, 2, 15];
 function resolveTrustedLocalWrites() {
   if (process.env.VAPPCLOUD_MCP_WRITE_MODE === "trusted-local") return true;

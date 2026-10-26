@@ -1,5 +1,11 @@
 {
   "mcpServers": {
+    "vappcloud-api": {
+      "type": "url",
+      "url": "https://api.stage.4lock.dev/mcp",
+      "enabled": true,
+      "default_tools_approval_mode": "prompt"
+    },
     "vappcloud": {
       "command": "node",
       "args": ["${PLUGIN_ROOT}/mcp/server.mjs"],

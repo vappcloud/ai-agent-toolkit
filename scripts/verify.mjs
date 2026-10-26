@@ -21,6 +21,7 @@ if (manifests.includes("vappcloud/vappctl")) throw new Error("manifest points at
 if (manifests.includes("vappcloud-agent-plugin")) throw new Error("retired repository name is still present");
 if (!manifests.includes("vappcloud/ai-agent-toolkit")) throw new Error("canonical repository URL is absent");
 if (!manifests.includes("ai-agent-toolkit")) throw new Error("canonical plugin identifier is absent");
+if (!manifests.includes("https://api.stage.4lock.dev/mcp")) throw new Error("official staging API MCP is absent");
 
 const agentGuidanceFiles = [
   "README.md",

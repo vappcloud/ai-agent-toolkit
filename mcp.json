@@ -1,6 +1,10 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
+    "vappcloud-api": {
+      "type": "streamable-http",
+      "url": "https://api.stage.4lock.dev/mcp"
+    },
     "vappcloud": {
       "type": "stdio",
       "command": "node",

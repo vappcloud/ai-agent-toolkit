@@ -1,6 +1,6 @@
 ---
 name: vappcloud-setup
-description: Check that the vAppCloud plugin can reach the public vappctl CLI and local Node Controller. Use after installing the plugin or when its MCP tools are unavailable.
+description: "Check both vAppCloud MCP connections: the official API MCP plus the public vappctl-backed local MCP and Node Controller. Use after installing the plugin or when either tool set is unavailable."
 ---
 
 # Set up vAppCloud
@@ -9,8 +9,11 @@ Read the canonical [vAppCloud agent reference](../../references/vappcloud-agent-
 before setup. It is packaged with both Codex and Claude installations and owns
 the shared safety, lifecycle, confirmation, and recovery guidance.
 
-Prefer the packaged `npm run doctor` entrypoint for an end-to-end installation
-check. It can optionally start an installed runtime (`--start-runtime`), enable
+First verify that the host discovered both `vappcloud-api` and `vappcloud`.
+Call API `health_check`; if authentication is required, use the host-managed
+sign-in flow and never request or store a bearer token. Then prefer the packaged
+`npm run doctor` entrypoint for the local installation check. It can optionally
+start an installed runtime (`--start-runtime`), enable
 VPN after MCP elicitation (`--enable-vpn`), and pause/resume a disposable app as
 a reversible write check (`--write-check=app:<id-or-name>`).
 
@@ -34,5 +37,6 @@ a reversible write check (`--write-check=app:<id-or-name>`).
    supported product and waits up to 30 seconds for controller readiness; a
    launcher invocation alone is not runtime success. Do not request cloud
    secrets or a direct API token.
-4. Finish with the detected versions and whether read-only tools are ready. Do
-   not perform a mutation during setup.
+4. Finish with the remote API MCP authentication/readiness result, detected
+   local versions, and whether both read-only tool sets are ready. Do not
+   perform a mutation during setup.
