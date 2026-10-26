@@ -25,3 +25,5 @@ complete.
    matching read-back before claiming success.
 6. Authentication is client-managed. Never request, print, embed, or persist a
    bearer token in plugin files or conversation output.
+7. Describe a write as verified only when the matching read observes the
+   requested state. An accepted or dispatched operation is still pending.

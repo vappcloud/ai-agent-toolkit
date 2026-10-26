@@ -71,5 +71,6 @@ try {
 }
 
 execFileSync(process.execPath, ["--test", "test/codex-marketplace.test.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["--check", "scripts/accept-mcp.mjs"], { stdio: "inherit" });
 execFileSync("git", ["diff", "--check"], { stdio: "inherit" });
 console.log("ai-agent-toolkit verification passed");

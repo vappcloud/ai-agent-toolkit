@@ -13,8 +13,14 @@ tasks:
     cmds:
       - node scripts/accept-runtime.mjs
 
+  mcp:acceptance:
+    desc: Verify the staging MCP transport and standards-based OAuth discovery chain
+    cmds:
+      - node scripts/accept-mcp.mjs
+
   marketplace:acceptance:
     desc: Verify a clean marketplace install and the installed macOS runtime end to end
     cmds:
       - task: verify
       - task: runtime:acceptance
+      - task: mcp:acceptance

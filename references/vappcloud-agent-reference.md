@@ -42,6 +42,13 @@ MCP use. Do not add a remote MCP write that changes the client's local routes.
    conclusions.
 5. Report absent, stale, unavailable, unauthorized, or ambiguous results.
 
+Inventory and diagnostics report current observed state. A missing optional
+metric is unmeasured, not stale. Lifecycle errors older than the latest
+successful running transition are history; use `get_logs` when the user asks
+for incident history, and use `diagnose_app` for active findings. Never infer
+that a device is offline from an omitted compact field: `list_devices` returns
+the canonical lifecycle/connectivity status.
+
 Use the server-advertised resources when needed: the OpenAPI specification, API
 version, error catalog, and server instructions. Use its structured diagnostic
 prompts for device triage and audits when they match the user's request.
@@ -67,3 +74,8 @@ Before any write:
 Account deletion and similarly destructive operations require the explicit
 confirmation field defined by the server. Never broaden authorization from one
 operation to another.
+
+After apply, distinguish three outcomes: rejected (no change accepted),
+dispatched (accepted but not yet observed), and verified (the matching read
+shows the requested state). Retry only idempotent plans when the server says a
+retry is safe; otherwise inspect the target and create a fresh plan.
