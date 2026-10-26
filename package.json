@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "description": "Official vAppCloud API MCP plugin for Codex and Claude Code",
   "type": "module",
@@ -21,7 +21,8 @@
     "skills/"
   ],
   "scripts": {
-    "test": "node scripts/verify.mjs"
+    "test": "node scripts/verify.mjs",
+    "acceptance:runtime": "node scripts/accept-runtime.mjs"
   },
   "engines": {
     "node": ">=18"
