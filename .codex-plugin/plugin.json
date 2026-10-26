@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Operate and troubleshoot local vAppCloud workflows safely through the public vappctl CLI.",
   "author": {
     "name": "vAppCloud",
@@ -10,7 +10,7 @@
   "license": "Apache-2.0",
   "keywords": ["vappcloud", "vappctl", "virtual-machines", "marketplace"],
   "skills": "./skills/",
-  "mcpServers": "./.mcp.json",
+  "mcpServers": "./mcp.json",
   "interface": {
     "displayName": "vAppCloud",
     "shortDescription": "Operate vAppCloud safely with vappctl"

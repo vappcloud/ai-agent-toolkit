@@ -72,7 +72,8 @@ output.
 If the packaged runtime is installed but stopped, opt in to the supported host
 launcher with `npm run doctor -- --start-runtime`. The launcher uses the public
 Desktop product name on macOS/Windows and the packaged `vappd` executable on
-Linux. It never installs software or elevates privileges.
+Linux, then waits up to 30 seconds for the controller to become reachable. It
+never installs software or elevates privileges.
 
 VPN enablement is opt-in and host-confirmed:
 

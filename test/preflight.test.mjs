@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmod, copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -66,6 +66,20 @@ test("doctor starts the runtime and performs confirmed write plus recovery", asy
   assert(report.results.some((result) => result.name === "runtime-start" && result.status === "PASS"));
   assert(report.results.some((result) => result.name === "mcp-write" && result.status === "PASS"));
   assert(report.results.some((result) => result.name === "mcp-write-recovery" && result.status === "PASS"));
+});
+
+test("doctor polls until a cold-started controller becomes ready", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "vappcloud-cold-start-test-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const failuresFile = join(directory, "failures");
+  await writeFile(failuresFile, "3");
+  const report = await runDoctor(["--json", "--start-runtime"], {
+    VAPPCLOUD_PREFLIGHT_TEST_STARTER: starter,
+    FAKE_STATUS_FAILURES_FILE: failuresFile,
+  });
+  assert.equal(report.verdict, "PASS");
+  assert(report.results.some((result) => result.name === "runtime-start" && result.status === "PASS"));
+  assert(report.results.some((result) => result.name === "runtime" && result.status === "PASS"));
 });
 
 test("doctor validates the explicit macOS development download channel without downloading the DMG", async (t) => {

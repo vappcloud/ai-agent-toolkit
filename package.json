@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Public Codex and Claude Code workflow plugin for vAppCloud",
   "type": "module",
