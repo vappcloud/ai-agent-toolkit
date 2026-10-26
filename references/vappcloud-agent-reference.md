@@ -22,6 +22,15 @@ The packaged endpoint is the staging API MCP at
 An authentication failure should surface the host's sign-in action; it must not
 lead to token handling inside the skill.
 
+## Desktop and VPN boundary
+
+The official MCP controls remote vAppCloud resources. It does not start the
+desktop app or modify VPN routes on the AI client's host. Those operations are
+owned by the signed local app and its bundled `vappctl`. For release acceptance
+on macOS, run `task marketplace:acceptance` from this repository; it waits for
+managed onboarding before enabling the local VPN and then leaves it enabled for
+MCP use. Do not add a remote MCP write that changes the client's local routes.
+
 ## Read workflow
 
 1. Call `whoami` to verify the authenticated principal and account context.

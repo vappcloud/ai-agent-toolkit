@@ -6,3 +6,15 @@ tasks:
     cmds:
       - npm test
       - claude plugin validate .
+
+  runtime:acceptance:
+    desc: Start the installed macOS app, enable its local VPN, and verify readiness
+    platforms: [darwin]
+    cmds:
+      - node scripts/accept-runtime.mjs
+
+  marketplace:acceptance:
+    desc: Verify a clean marketplace install and the installed macOS runtime end to end
+    cmds:
+      - task: verify
+      - task: runtime:acceptance

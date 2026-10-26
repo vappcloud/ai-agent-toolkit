@@ -7,6 +7,10 @@ diagnostic, resource, prompt, and supported administrative workflows.
 The plugin contains no local MCP server, `vappctl` adapter, credentials,
 arbitrary shell tool, or private product implementation.
 
+The official MCP operates the remote platform. Starting the desktop app and
+enabling its host route are intentionally local operations: the remote MCP must
+not change networking on whichever machine happens to run an AI client.
+
 ## MCP server
 
 The package registers one server:
@@ -44,3 +48,16 @@ task verify
 
 This validates the marketplace manifests, performs a clean Codex marketplace
 installation, and verifies that only the official remote MCP is registered.
+
+## macOS end-to-end acceptance
+
+With a released vAppCloud app installed in `/Applications`, run:
+
+```bash
+task marketplace:acceptance
+```
+
+The task runs the package and clean-install checks, starts the installed app,
+waits for its default ARM VMM and managed network identity, enables the local
+VPN through the bundled `vappctl`, and requires `vpn doctor` to pass. It does
+not embed credentials and leaves the VPN enabled for subsequent MCP workflows.
