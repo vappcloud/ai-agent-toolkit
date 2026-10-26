@@ -30,11 +30,9 @@ const agentGuidanceFiles = [
   "skills/vappcloud-setup/SKILL.md",
 ];
 const agentGuidance = agentGuidanceFiles.map((file) => readFileSync(file, "utf8")).join("\n");
-if (!agentGuidance.includes("https://download.4lock.dev")) throw new Error("canonical vappctl download host is absent");
-if (!agentGuidance.includes("desktop-stage-development")) throw new Error("macOS development channel is absent");
-if (!agentGuidance.includes("not Apple-notarized")) throw new Error("development channel lacks notarization warning");
-if (!agentGuidance.includes("never trust its certificate silently")) throw new Error("development certificate safety rule is absent");
-if (agentGuidance.includes("github.com/vappcloud/vappctl/releases")) throw new Error("stale GitHub vappctl download source is present");
+if (!agentGuidance.includes("vappcloud-api")) throw new Error("official API MCP guidance is absent");
+if (agentGuidance.includes("local stdio MCP")) throw new Error("removed local MCP is still documented");
+if (agentGuidance.includes("writes:trust")) throw new Error("removed local write mode is still documented");
 
 const reference = "references/vappcloud-agent-reference.md";
 if (!existsSync(reference)) throw new Error(`canonical reference is missing: ${reference}`);
@@ -72,9 +70,6 @@ try {
   rmSync(verificationRoot, { recursive: true, force: true });
 }
 
-execFileSync(process.execPath, ["--check", "mcp/server.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/codex-marketplace.test.mjs"], { stdio: "inherit" });
-execFileSync(process.execPath, ["--test", "test/mcp-server.test.mjs"], { stdio: "inherit" });
-execFileSync(process.execPath, ["--test", "test/preflight.test.mjs"], { stdio: "inherit" });
 execFileSync("git", ["diff", "--check"], { stdio: "inherit" });
 console.log("ai-agent-toolkit verification passed");

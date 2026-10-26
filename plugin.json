@@ -1,22 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ai-agent-toolkit",
-  "version": "0.4.0",
-  "description": "Operate vAppCloud through its official API MCP and local public vappctl MCP.",
+  "version": "0.5.0",
+  "description": "Operate vAppCloud through its official API MCP.",
   "author": {
     "name": "vAppCloud",
     "url": "https://github.com/vappcloud"
   },
   "repository": "https://github.com/vappcloud/ai-agent-toolkit",
   "license": "Apache-2.0",
-  "keywords": ["vappcloud", "vappctl", "virtual-machines", "marketplace"],
+  "keywords": ["vappcloud", "mcp", "api", "cloud"],
   "extensions": {
     "com.openai": {
       "onboardingSkill": "./skills/vappcloud-setup/SKILL.md",
       "reference": "./references/vappcloud-agent-reference.md",
       "interface": {
         "displayName": "vAppCloud",
-      "shortDescription": "Use vAppCloud API and local device tools"
+      "shortDescription": "Use the official vAppCloud API MCP"
       }
     }
   }

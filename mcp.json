@@ -4,12 +4,6 @@
     "vappcloud-api": {
       "type": "streamable-http",
       "url": "https://api.stage.4lock.dev/mcp"
-    },
-    "vappcloud": {
-      "type": "stdio",
-      "command": "node",
-      "args": ["${PLUGIN_ROOT}/mcp/server.mjs"],
-      "cwd": "${PLUGIN_ROOT}"
     }
   }
 }
