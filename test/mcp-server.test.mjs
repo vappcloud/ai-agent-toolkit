@@ -149,6 +149,33 @@ test("validates tool inputs server-side", async (t) => {
   assert.equal(wrong.result.isError, true);
 });
 
+test("rejects operational tools when vappctl is older than the advertised surface", async (t) => {
+  const client = session({ FAKE_VAPPCTL_VERSION: "2.2.14" });
+  t.after(() => client.close());
+  const version = await client.request(1, "tools/call", { name: "cli_version", arguments: {} });
+  assert.equal(version.result.isError, false);
+  const status = await client.request(2, "tools/call", { name: "device_status", arguments: {} });
+  assert.equal(status.result.isError, true);
+  assert.equal(status.result.structuredContent.error.kind, "incompatible_cli");
+  assert.match(status.result.content[0].text, /older than 2\.2\.15/);
+});
+
+test("classifies expected public capability errors", async (t) => {
+  const cases = [
+    ["Host GPU diagnostics are not implemented for this platform yet", "unsupported_platform"],
+    ["VAPPCLOUD_ACCESS_KEY_ID must contain a non-empty temporary credential value", "missing_federated_credentials"],
+    ["read trust directory /etc/vappd/trust/releases: No such file or directory", "unsupported_composition"],
+  ];
+  for (const [message, kind] of cases) {
+    const client = session({ FAKE_VAPPCTL_MODE: "error", FAKE_VAPPCTL_ERROR: message });
+    t.after(() => client.close());
+    const result = await client.request(`error-${kind}`, "tools/call", { name: "device_status", arguments: {} });
+    assert.equal(result.result.isError, true);
+    assert.equal(result.result.structuredContent.error.kind, kind);
+    client.close();
+  }
+});
+
 test("survives malformed JSON", async (t) => {
   const client = session();
   t.after(() => client.close());

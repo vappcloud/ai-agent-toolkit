@@ -14,7 +14,7 @@ check. It can optionally start an installed runtime (`--start-runtime`), enable
 VPN after MCP elicitation (`--enable-vpn`), and pause/resume a disposable app as
 a reversible write check (`--write-check=app:<id-or-name>`).
 
-1. Call `cli_version`. Require `vappctl` 1.0.16 or newer; if the returned version
+1. Call `cli_version`. Require `vappctl` 2.2.15 or newer; if the returned version
    is older or cannot be parsed, report the compatibility problem before using
    other tools.
 2. If `vappctl` is missing, ask the user to install the supported CLI from the

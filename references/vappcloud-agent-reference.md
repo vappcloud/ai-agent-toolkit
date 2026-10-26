@@ -16,7 +16,7 @@ skills in this package. Read it before invoking the `vappcloud` MCP server.
 
 ## Read workflow
 
-1. Call `cli_version`; writes require `vappctl` 1.0.16 or newer.
+1. Call `cli_version`; operational tools require `vappctl` 2.2.15 or newer.
 2. Call `version` and `device_status` to establish controller availability.
 3. Use the narrowest focused read from the workflow table below.
 4. Use `device_diagnostics` only when status and focused inspection are
@@ -47,6 +47,12 @@ active federated role, not that device authentication failed. Managed Linux
 upgrade checks may be unavailable on Desktop compositions; report that boundary
 and retain the successful `upgrade_status` result. Never work around any of
 these states by requesting credentials or using a private endpoint.
+
+MCP failures include `structuredContent.error.kind`. Prefer it over parsing the
+human-readable message. `unsupported_platform`, `missing_federated_credentials`,
+and `unsupported_composition` describe unavailable capabilities; they do not by
+themselves mean that the controller is unhealthy. `incompatible_cli` requires a
+supported vAppCloud upgrade before other operational tools are used.
 
 The skill intentionally does not expose marketplace install/uninstall, app or
 VMM deletion, volume/image removal, image pulls, Compose changes, upgrades,

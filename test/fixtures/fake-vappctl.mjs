@@ -13,7 +13,10 @@ if (mode === "hang") {
 } else if (mode === "large") {
   process.stdout.write("x".repeat(4096));
 } else if (process.argv.includes("--version")) {
-  process.stdout.write("vappctl 1.0.16\n");
+  process.stdout.write(`vappctl ${process.env.FAKE_VAPPCTL_VERSION || "2.2.15"}\n`);
+} else if (mode === "error") {
+  process.stderr.write(process.env.FAKE_VAPPCTL_ERROR || "command failed");
+  process.exitCode = 1;
 } else if (process.env.FAKE_STATUS_FAIL_UNTIL_FILE && argv.includes("status") && !existsSync(process.env.FAKE_STATUS_FAIL_UNTIL_FILE)) {
   process.stderr.write("controller unavailable");
   process.exitCode = 1;
