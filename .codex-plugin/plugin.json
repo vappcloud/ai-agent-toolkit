@@ -1,7 +1,7 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.1.0",
-  "description": "Inspect and troubleshoot a local vAppCloud device safely through the public vappctl CLI.",
+  "version": "0.2.0",
+  "description": "Operate and troubleshoot local vAppCloud workflows safely through the public vappctl CLI.",
   "author": {
     "name": "vAppCloud",
     "url": "https://github.com/vappcloud"
@@ -13,7 +13,7 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "vAppCloud",
-    "shortDescription": "Inspect vAppCloud safely with vappctl"
+    "shortDescription": "Operate vAppCloud safely with vappctl"
   },
   "extensions": {
     "com.openai": {

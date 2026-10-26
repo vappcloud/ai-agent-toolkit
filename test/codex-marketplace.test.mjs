@@ -88,7 +88,11 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   assert.equal(pluginManifest.skills, "./skills/");
   assert.equal(pluginManifest.mcpServers, "./.mcp.json");
   for (const skill of ["vappcloud", "vappcloud-setup"]) {
-    assert(existsSync(join(installedRoot, "skills", skill, "SKILL.md")), `installed skill is missing: ${skill}`);
+    const skillPath = join(installedRoot, "skills", skill, "SKILL.md");
+    assert(existsSync(skillPath), `installed skill is missing: ${skill}`);
+    const skillText = readFileSync(skillPath, "utf8");
+    assert.match(skillText, /\.\.\/\.\.\/references\/vappcloud-agent-reference\.md/);
+    assert(existsSync(join(installedRoot, "references", "vappcloud-agent-reference.md")), "installed shared reference is missing");
   }
   const mcp = JSON.parse(readFileSync(join(installedRoot, ".mcp.json"), "utf8"));
   assert.equal(mcp.mcpServers.vappcloud.command, "node");

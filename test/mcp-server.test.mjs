@@ -63,7 +63,13 @@ test("lists bounded read and write tools and executes structured reads", async (
   const listed = await client.request(1, "tools/list", {});
   assert.deepEqual(listed.result.tools.map((tool) => tool.name), [
     "cli_version", "version", "device_status", "device_profile", "device_diagnostics",
-    "apps_list", "vmm_list", "marketplace_list", "marketplace_inspect",
+    "apps_list", "apps_ps", "app_inspect", "app_health", "app_stats", "app_ports", "app_logs",
+    "vmm_list", "vmm_status", "vmm_images", "vmm_image_inspect",
+    "marketplace_list", "marketplace_inspect",
+    "vpn_status", "vpn_doctor", "mesh_status", "mesh_peers", "mesh_flows",
+    "gpu_list", "gpu_doctor", "gpu_metrics", "iam_caller_identity",
+    "upgrade_status", "upgrade_check", "upgrade_list",
+    "app_start", "app_stop", "app_restart",
     "app_pause", "app_unpause", "vmm_start", "vmm_stop", "vpn_up", "vpn_down",
   ]);
   assert(listed.result.tools.some((tool) => tool.name === "device_status" && tool.annotations.readOnlyHint));
@@ -75,6 +81,9 @@ test("lists bounded read and write tools and executes structured reads", async (
 
 test("all writes map to fixed argv and targeted read-back", async (t) => {
   const cases = [
+    ["app_start", { app: "demo" }, "running", ["start", "demo", "--format", "json"], ["inspect", "demo", "--format", "json"]],
+    ["app_stop", { app: "demo" }, "stopped", ["stop", "demo", "--format", "json"], ["inspect", "demo", "--format", "json"]],
+    ["app_restart", { app: "demo" }, "running", ["restart", "demo", "--format", "json"], ["inspect", "demo", "--format", "json"]],
     ["app_pause", { app: "demo" }, "paused", ["pause", "demo"], ["inspect", "demo", "--format", "json"]],
     ["app_unpause", { app: "demo" }, "running", ["unpause", "demo"], ["inspect", "demo", "--format", "json"]],
     ["vmm_start", { vmm_id: "vmm-demo" }, "running", ["vmm", "start", "vmm-demo"], ["vmm", "status", "vmm-demo", "--format", "json"]],
@@ -91,6 +100,42 @@ test("all writes map to fixed argv and targeted read-back", async (t) => {
     assert.deepEqual(result.result.structuredContent.observed.argv, ["--output", "json", ...readbackArgv]);
     assert.equal(result.result.structuredContent.verified, true);
     client.close();
+  }
+});
+
+test("all end-user reads map to fixed non-streaming argv", async (t) => {
+  const cases = [
+    ["apps_ps", {}, ["ps", "--all", "--format", "json"]],
+    ["app_inspect", { app: "demo" }, ["inspect", "demo", "--format", "json"]],
+    ["app_health", { app: "demo" }, ["health", "demo", "--format", "json"]],
+    ["app_stats", { app: "demo" }, ["stats", "demo", "--no-stream", "--format", "json"]],
+    ["app_ports", { app: "demo" }, ["port", "demo", "--format", "json"]],
+    ["app_logs", { app: "demo" }, ["logs", "demo", "--tail", "100", "--format", "json"]],
+    ["vmm_list", {}, ["vmm", "ls", "--format", "json"]],
+    ["vmm_status", { vmm_id: "vmm-demo" }, ["vmm", "status", "vmm-demo", "--format", "json"]],
+    ["vmm_images", {}, ["vmm", "image", "ls", "--format", "json"]],
+    ["vmm_image_inspect", { image_id: "vimg-demo" }, ["vmm", "image", "inspect", "vimg-demo"]],
+    ["marketplace_inspect", { app_id: 7 }, ["marketplace", "inspect", "--app-id", "7"]],
+    ["vpn_status", {}, ["vpn", "status"]],
+    ["vpn_doctor", {}, ["vpn", "doctor"]],
+    ["mesh_status", {}, ["mesh", "status"]],
+    ["mesh_peers", {}, ["mesh", "peers"]],
+    ["mesh_flows", {}, ["mesh", "flows"]],
+    ["gpu_list", {}, ["gpu", "list", "--format", "json"]],
+    ["gpu_doctor", {}, ["gpu", "doctor", "--format", "json"]],
+    ["gpu_metrics", {}, ["gpu", "metrics", "--format", "json"]],
+    ["iam_caller_identity", {}, ["iam", "caller-identity"]],
+    ["upgrade_status", {}, ["upgrade", "status"]],
+    ["upgrade_check", {}, ["upgrade", "check"]],
+    ["upgrade_list", {}, ["upgrade", "list"]],
+  ];
+  const client = session();
+  t.after(() => client.close());
+  for (const [name, arguments_, argv] of cases) {
+    const result = await client.request(`read-${name}`, "tools/call", { name, arguments: arguments_ });
+    assert.deepEqual(result.result.structuredContent.result.argv, ["--output", "json", ...argv]);
+    assert(!argv.includes("--watch"));
+    assert(!argv.includes("--follow"));
   }
 });
 
