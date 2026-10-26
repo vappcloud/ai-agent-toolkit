@@ -1,10 +1,24 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.2.4" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.2.5" };
 const MINIMUM_VAPPCTL = [2, 2, 15];
-const VAPPCTL = process.env.VAPPCTL_BIN || "vappctl";
+function resolveVappctl() {
+  if (process.env.VAPPCTL_BIN) return process.env.VAPPCTL_BIN;
+  const platform = process.env.NODE_ENV === "test"
+    ? process.env.VAPPCLOUD_MCP_TEST_PLATFORM || process.platform
+    : process.platform;
+  if (platform === "darwin") {
+    const app = process.env.VAPPCLOUD_APP_PATH || "/Applications/vapp-agent.app";
+    const bundled = join(app, "Contents", "MacOS", "vappctl");
+    if (existsSync(bundled)) return bundled;
+  }
+  return "vappctl";
+}
+const VAPPCTL = resolveVappctl();
 const TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_TIMEOUT_MS, 30_000, 100, 120_000);
 const OUTPUT_LIMIT = boundedInteger(process.env.VAPPCLOUD_MCP_OUTPUT_LIMIT, 1_048_576, 1024, 8_388_608);
 const ELICITATION_TIMEOUT_MS = boundedInteger(process.env.VAPPCLOUD_MCP_ELICITATION_TIMEOUT_MS, 60_000, 100, 300_000);
