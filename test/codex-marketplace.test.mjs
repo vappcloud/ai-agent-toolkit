@@ -86,7 +86,7 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   const installedRoot = installed.installedPath;
   const pluginManifest = JSON.parse(readFileSync(join(installedRoot, ".codex-plugin", "plugin.json"), "utf8"));
   assert.equal(pluginManifest.skills, "./skills/");
-  assert.equal(pluginManifest.mcpServers, "./mcp.json");
+  assert.equal(pluginManifest.mcpServers, "./.mcp.json");
   for (const skill of ["vappcloud", "vappcloud-setup"]) {
     const skillPath = join(installedRoot, "skills", skill, "SKILL.md");
     assert(existsSync(skillPath), `installed skill is missing: ${skill}`);
@@ -94,9 +94,10 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
     assert.match(skillText, /\.\.\/\.\.\/references\/vappcloud-agent-reference\.md/);
     assert(existsSync(join(installedRoot, "references", "vappcloud-agent-reference.md")), "installed shared reference is missing");
   }
-  const mcp = JSON.parse(readFileSync(join(installedRoot, "mcp.json"), "utf8"));
+  const mcp = JSON.parse(readFileSync(join(installedRoot, ".mcp.json"), "utf8"));
   assert.equal(mcp.mcpServers.vappcloud.command, "node");
   assert.deepEqual(mcp.mcpServers.vappcloud.args, ["${PLUGIN_ROOT}/mcp/server.mjs"]);
+  assert.equal(mcp.mcpServers.vappcloud.enabled, true);
   const tools = await listTools(join(installedRoot, "mcp", "server.mjs"));
   assert(tools.result.tools.some(({ name }) => name === "device_status"));
   assert(tools.result.tools.some(({ name }) => name === "app_pause"));
