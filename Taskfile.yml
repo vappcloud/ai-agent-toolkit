@@ -6,13 +6,3 @@ tasks:
     cmds:
       - npm test
       - claude plugin validate .
-
-  doctor:
-    desc: Verify the installed vAppCloud runtime and representative MCP read
-    cmds:
-      - npm run doctor -- --json
-
-  marketplace:e2e:
-    desc: Install, inspect, exercise, and remove a disposable marketplace app through MCP
-    cmds:
-      - npm run e2e:marketplace

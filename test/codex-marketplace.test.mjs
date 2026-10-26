@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,27 +14,6 @@ function codex(home, args) {
     encoding: "utf8",
     env: { ...process.env, CODEX_HOME: home },
   }));
-}
-
-function listTools(serverPath) {
-  const child = spawn(process.execPath, [serverPath], { stdio: ["pipe", "pipe", "inherit"] });
-  return new Promise((resolve, reject) => {
-    let buffer = "";
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => {
-      buffer += chunk;
-      const newline = buffer.indexOf("\n");
-      if (newline === -1) return;
-      const response = JSON.parse(buffer.slice(0, newline));
-      child.kill();
-      resolve(response);
-    });
-    child.once("error", reject);
-    child.once("exit", (code) => {
-      if (code && buffer.length === 0) reject(new Error(`installed MCP server exited with ${code}`));
-    });
-    child.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })}\n`);
-  });
 }
 
 test("Codex CLI adds the shipped marketplace and installs its plugin from a clean home", async (t) => {
@@ -97,16 +76,10 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   const mcp = JSON.parse(readFileSync(join(installedRoot, ".mcp.json"), "utf8"));
   assert.equal(mcp.mcpServers["vappcloud-api"].type, "url");
   assert.equal(mcp.mcpServers["vappcloud-api"].url, "https://api.stage.4lock.dev/mcp");
-  assert.equal(mcp.mcpServers.vappcloud.command, "node");
-  assert.deepEqual(mcp.mcpServers.vappcloud.args, ["${PLUGIN_ROOT}/mcp/server.mjs"]);
-  assert.equal(mcp.mcpServers.vappcloud.enabled, true);
+  assert.deepEqual(Object.keys(mcp.mcpServers), ["vappcloud-api"]);
   const portableMcp = JSON.parse(readFileSync(join(installedRoot, "mcp.json"), "utf8"));
   assert.deepEqual(Object.keys(portableMcp.mcpServers["vappcloud-api"]).sort(), ["type", "url"]);
   assert.equal(portableMcp.mcpServers["vappcloud-api"].type, "streamable-http");
   assert.equal(portableMcp.mcpServers["vappcloud-api"].url, "https://api.stage.4lock.dev/mcp");
-  assert.deepEqual(Object.keys(portableMcp.mcpServers.vappcloud).sort(), ["args", "command", "cwd", "type"]);
-  assert.equal(portableMcp.mcpServers.vappcloud.type, "stdio");
-  const tools = await listTools(join(installedRoot, "mcp", "server.mjs"));
-  assert(tools.result.tools.some(({ name }) => name === "device_status"));
-  assert(tools.result.tools.some(({ name }) => name === "app_pause"));
+  assert.deepEqual(Object.keys(portableMcp.mcpServers), ["vappcloud-api"]);
 });
