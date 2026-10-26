@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,6 +77,25 @@ test("lists bounded read and write tools and executes structured reads", async (
   assert(!listed.result.tools.some((tool) => /shell|exec|remove|delete/.test(tool.name)));
   const called = await client.request(2, "tools/call", { name: "device_status", arguments: {} });
   assert.deepEqual(called.result.structuredContent.result.argv, ["--output", "json", "status"]);
+});
+
+test("discovers vappctl bundled inside the installed macOS app", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "ai-agent-toolkit-mcp-app-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const app = join(directory, "vapp-agent.app");
+  const bin = join(app, "Contents", "MacOS");
+  await mkdir(bin, { recursive: true });
+  await symlink(fakeVappctl, join(bin, "vappctl"));
+  const client = session({
+    VAPPCTL_BIN: undefined,
+    VAPPCLOUD_APP_PATH: app,
+    VAPPCLOUD_MCP_TEST_PLATFORM: "darwin",
+    NODE_ENV: "test",
+  });
+  t.after(() => client.close());
+  const result = await client.request(1, "tools/call", { name: "cli_version", arguments: {} });
+  assert.equal(result.result.isError, false);
+  assert.match(result.result.structuredContent.result.output, /vappctl 2\.2\.15/);
 });
 
 test("all writes map to fixed argv and targeted read-back", async (t) => {
