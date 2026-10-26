@@ -13,7 +13,12 @@ await chmod(fakeVappctl, 0o755);
 
 function session(extraEnv = {}, onElicitation = () => ({ action: "decline" })) {
   const child = spawn(process.execPath, [serverPath], {
-    env: { ...process.env, VAPPCTL_BIN: fakeVappctl, ...extraEnv },
+    env: {
+      ...process.env,
+      VAPPCTL_BIN: fakeVappctl,
+      VAPPCLOUD_MCP_CONFIG_PATH: join(root, "test", "fixtures", "missing-agent-config.json"),
+      ...extraEnv,
+    },
     stdio: ["pipe", "pipe", "inherit"],
   });
   const pending = new Map();
@@ -252,6 +257,19 @@ test("loads trusted-local write mode from durable toolkit configuration", async 
   const result = await client.request(2, "tools/call", { name: "vpn_up", arguments: {} });
   assert.equal(result.result.structuredContent.authorization, "trusted-local");
   assert.equal(result.result.structuredContent.verified, true);
+});
+
+test("verifies structured VPN route booleans", async (t) => {
+  for (const [name, route] of [["vpn_up", "up"], ["vpn_down", "down"]]) {
+    const client = session({
+      VAPPCLOUD_MCP_WRITE_MODE: "trusted-local",
+      FAKE_STRUCTURED_VPN_ROUTE: route,
+    });
+    t.after(() => client.close());
+    const result = await client.request(route, "tools/call", { name, arguments: {} });
+    assert.equal(result.result.structuredContent.verified, true);
+    client.close();
+  }
 });
 
 test("denies writes when the user declines", async (t) => {
