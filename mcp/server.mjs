@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const SERVER = { name: "vappcloud-vappctl", version: "0.2.7" };
+const SERVER = { name: "vappcloud-vappctl", version: "0.2.8" };
 const MINIMUM_VAPPCTL = [2, 2, 15];
 function resolveTrustedLocalWrites() {
   if (process.env.VAPPCLOUD_MCP_WRITE_MODE === "trusted-local") return true;
@@ -95,9 +95,9 @@ const tools = [
     ({ vmm_id }) => ["vmm", "stop", vmm_id], ({ vmm_id }) => `Stop VMM '${vmm_id}'? Workloads in it will become unavailable until restarted.`,
     ({ vmm_id }) => ["vmm", "status", vmm_id, "--format", "json"], /stopped|stopping/i),
   defineMutation("vpn_up", "Enable the local vAppCloud VPN routes.", {}, ["vpn", "up"],
-    () => "Enable vAppCloud VPN routes on this host? Network routing will change until disabled.", () => ["vpn", "status", "--format", "json"], /up|enabled|installed/i),
+    () => "Enable vAppCloud VPN routes on this host? Network routing will change until disabled.", () => ["vpn", "status", "--format", "json"], /up|enabled|installed|"host_route":true/i),
   defineMutation("vpn_down", "Disable the local vAppCloud VPN routes.", {}, ["vpn", "down"],
-    () => "Disable vAppCloud VPN routes on this host? Active overlay connectivity may be interrupted.", () => ["vpn", "status", "--format", "json"], /down|disabled|not installed/i),
+    () => "Disable vAppCloud VPN routes on this host? Active overlay connectivity may be interrupted.", () => ["vpn", "status", "--format", "json"], /down|disabled|not installed|"host_route":false/i),
 ];
 
 function boundedInteger(value, fallback, minimum, maximum) {
