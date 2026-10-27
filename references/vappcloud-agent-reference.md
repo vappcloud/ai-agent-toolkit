@@ -62,8 +62,8 @@ role checks, confirmation fields, and server-side policy. Never assume a write
 tool exists based only on this document.
 
 Current writes use a two-step plan/apply protocol. Discover the live schemas for
-`plan_install`, `plan_app_action`, `plan_set_inputs`, `plan_volume`, or
-`plan_platform_action`, then pass the returned plan token to `apply_plan`. Never
+`plan_install`, `plan_app_action`, `plan_set_inputs`, `plan_volume`,
+`plan_platform_action`, or `plan_vmm_image`, then pass the returned plan token to `apply_plan`. Never
 construct or edit a plan token yourself.
 
 The expanded platform workflows are:
@@ -72,6 +72,10 @@ The expanded platform workflows are:
 - devices: apply/retry an update or decommission;
 - secondary VMMs: start, stop, restart, or delete (the default VMM follows its
   device lifecycle and must not be operated as a secondary VMM);
+- VMM images: list reusable templates and device-local builds, import the
+  official AI-workstation context by immutable commit, build it on an online
+  device, follow progress to `ready`, and create a secondary ARM64 GUI VMM from
+  the ready image;
 - networking/VPN: inspect CIDR pools, named CIDRs, security groups,
   rendezvous/readiness, and revision-pinned rendezvous deletion;
 - IAM: inspect roles, principals, policies and groups, and update a principal
@@ -101,3 +105,28 @@ After apply, distinguish three outcomes: rejected (no change accepted),
 dispatched (accepted but not yet observed), and verified (the matching read
 shows the requested state). Retry only idempotent plans when the server says a
 retry is safe; otherwise inspect the target and create a fresh plan.
+
+## ARM64 AI workstation workflow
+
+The public toolkit carries one reviewed build context at
+`vmm-images/codex-claude-arm64`. The MCP never accepts arbitrary repositories,
+branches, scripts, or package versions for this workflow. It imports only this
+repository at an immutable 40-character commit, and the context pins both agent
+packages.
+
+1. Use `list_devices` to select an online ARM64-capable image-builder host.
+2. Call `plan_vmm_image` with `import_ai_workstation_context` and the reviewed
+   toolkit commit. After approval and apply, keep the returned upload ID.
+3. Plan `build_ai_workstation_image` with that upload ID, target device, and an
+   image version. After approval and apply, poll `get_vmm_image_build` until the
+   state is `ready` or `failed`.
+4. Only for a ready image, plan `create_ai_workstation_vmm` on the same device.
+   The default shape is 4 CPU, 8192 MiB RAM, and 81920 MiB disk; the plan shows
+   the exact reserved capacity before approval.
+5. After apply, poll `get_resource` for the new VMM until it is running and
+   healthy. A dispatched create is not success. Verify `codex --version` and
+   `claude --version` through the supported guest console before treating the
+   image as accepted for future VMMs.
+
+Ready images are device-local. Reuse on the same host is supported; another
+host must run its own image build from the same immutable context.

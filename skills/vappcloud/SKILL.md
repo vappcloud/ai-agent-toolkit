@@ -24,7 +24,8 @@ complete.
 5. Before a write, inspect the target and explain its effect. Use the matching
    advertised plan tool (`plan_platform_action` for cloud-provider, device, VMM,
    VPN rendezvous, IAM-principal and domain operations; `plan_volume` for volume
-   detach/delete), show every warning, and wait for the user's explicit approval
+   detach/delete; `plan_vmm_image` for curated VMM image builds and GUI VMM
+   creation), show every warning, and wait for the user's explicit approval
    before `apply_plan`.
 6. Perform a matching read-back before claiming success. Treat a dispatched
    lifecycle action, registrar order, or asynchronous storage operation as

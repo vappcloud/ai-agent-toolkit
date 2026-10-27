@@ -43,6 +43,23 @@ for (const skill of ["skills/vappcloud/SKILL.md", "skills/vappcloud-setup/SKILL.
   if (!existsSync(resolve(dirname(skill), expected))) throw new Error(`${skill} has a broken reference link`);
 }
 
+for (const required of [
+  "vmm-images/codex-claude-arm64/image.toml",
+  "vmm-images/codex-claude-arm64/scripts/install-ai-agents.sh",
+]) {
+  if (!existsSync(required)) throw new Error(`curated VMM image context is missing: ${required}`);
+}
+const imageSpec = readFileSync("vmm-images/codex-claude-arm64/image.toml", "utf8");
+const installer = readFileSync("vmm-images/codex-claude-arm64/scripts/install-ai-agents.sh", "utf8");
+if (!imageSpec.includes('name = "ubuntu-vapp-desktop"')) throw new Error("AI workstation is not an Ubuntu Desktop image");
+if (!imageSpec.includes('script = "scripts/install-ai-agents.sh"')) throw new Error("AI workstation installer is not wired");
+if (!/CODEX_VERSION=[0-9]+\.[0-9]+\.[0-9]+/u.test(installer) || !installer.includes('@openai/codex@${CODEX_VERSION}')) {
+  throw new Error("Codex CLI is not pinned");
+}
+if (!/CLAUDE_CODE_VERSION=[0-9]+\.[0-9]+\.[0-9]+/u.test(installer) || !installer.includes('@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}')) {
+  throw new Error("Claude Code is not pinned");
+}
+
 for (const markdown of ["AGENTS.md", "CLAUDE.md", "README.md", reference]) {
   const source = readFileSync(markdown, "utf8");
   for (const match of source.matchAll(/\[[^\]]+\]\((?!https?:|#)([^)]+\.md(?:#[^)]+)?)\)/g)) {
@@ -59,7 +76,8 @@ try {
     env: { ...process.env, npm_config_cache: join(verificationRoot, "npm-cache") },
   }));
   const packedFiles = new Set(packed[0].files.map(({ path }) => path));
-  for (const required of [reference, "skills/vappcloud/SKILL.md", "skills/vappcloud-setup/SKILL.md"]) {
+  for (const required of [reference, "skills/vappcloud/SKILL.md", "skills/vappcloud-setup/SKILL.md",
+    "vmm-images/codex-claude-arm64/image.toml", "vmm-images/codex-claude-arm64/scripts/install-ai-agents.sh"]) {
     if (!packedFiles.has(required)) throw new Error(`npm package omits ${required}`);
   }
   execFileSync("git", ["clone", "--quiet", "--local", ".", cleanRoot]);
