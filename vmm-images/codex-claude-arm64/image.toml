@@ -1,0 +1,18 @@
+schema_version = 1
+
+[image]
+name = "codex-claude-workstation-arm64"
+version = "1.0.0"
+
+[profile]
+name = "ubuntu-vapp-desktop"
+
+[[provision]]
+type = "apt"
+update = true
+no_recommends = true
+install = ["ca-certificates", "curl", "git", "nodejs", "npm"]
+
+[[provision]]
+type = "shell"
+script = "scripts/install-ai-agents.sh"

@@ -40,6 +40,18 @@ Restart the client after installation or upgrade. Confirm that `vappcloud-api`
 is discovered, complete the host-managed sign-in flow when prompted, then call
 `whoami` and an advertised inventory read such as `list_apps`.
 
+## ARM64 AI workstation images
+
+The plugin includes a reviewed Ubuntu Desktop ARM64 image context that pins
+Codex CLI and Claude Code. Through the official MCP, use `plan_vmm_image` to
+import the toolkit context by immutable commit, build it on an online device,
+and create a secondary GUI VMM from the ready device-local image. Every step is
+separately planned, confirmed, applied, and read back; arbitrary repositories
+and arbitrary shell input are not exposed.
+
+See the [agent reference](references/vappcloud-agent-reference.md#arm64-ai-workstation-workflow)
+for the complete workflow and verification requirements.
+
 ## Verify the package
 
 ```bash
