@@ -37,7 +37,9 @@ MCP use. Do not add a remote MCP write that changes the client's local routes.
 2. Discover the live tool catalog; do not assume removed legacy tools such as
    `health_check` or `list_accounts` still exist.
 3. Use the narrowest advertised inventory tool, such as `list_apps`,
-   `list_devices`, `list_volumes`, or `get_account_overview`.
+   `list_devices`, `list_volumes`, `list_cloud_providers`,
+   `list_network_resources`, `list_iam_resources`, `list_domains`, or
+   `get_account_overview`.
 4. Correlate account, application, device, and volume identifiers before drawing
    conclusions.
 5. Report absent, stale, unavailable, unauthorized, or ambiguous results.
@@ -60,20 +62,40 @@ role checks, confirmation fields, and server-side policy. Never assume a write
 tool exists based only on this document.
 
 Current writes use a two-step plan/apply protocol. Discover the live schemas for
-`plan_install`, `plan_app_action`, `plan_set_inputs`, or `plan_volume`, then pass
-the returned plan token to `apply_plan`. Never construct a plan token yourself.
+`plan_install`, `plan_app_action`, `plan_set_inputs`, `plan_volume`, or
+`plan_platform_action`, then pass the returned plan token to `apply_plan`. Never
+construct or edit a plan token yourself.
+
+The expanded platform workflows are:
+
+- cloud providers: test, reconnect, or set a default region;
+- devices: apply/retry an update or decommission;
+- secondary VMMs: start, stop, restart, or delete (the default VMM follows its
+  device lifecycle and must not be operated as a secondary VMM);
+- networking/VPN: inspect CIDR pools, named CIDRs, security groups,
+  rendezvous/readiness, and revision-pinned rendezvous deletion;
+- IAM: inspect roles, principals, policies and groups, and update a principal
+  with its observed authorization version;
+- domains: inspect/search domains, renew a domain, or replace nameservers;
+- volumes: detach after workload I/O is stopped when required, or permanently
+  delete only an idle, unattached volume.
+
+Cloud credentials and other keys matching credential, password, secret,
+private-key, or token fields must never be repeated from tool results.
 
 Before any write:
 
 1. Read and identify the exact target.
-2. Explain the effect and irreversible consequences, if any.
+2. Explain the effect and irreversible, disruptive, or billable consequences.
 3. Use only the official advertised tool and satisfy its confirmation fields.
 4. Read the target again and report observed state. A dispatched command without
    matching read-back is changed-but-unverified, not successful.
 
-Account deletion and similarly destructive operations require the explicit
-confirmation field defined by the server. Never broaden authorization from one
-operation to another.
+Destructive operations require their capability-specific scope and explicit
+confirmation of the exact signed plan. Never broaden authorization from one
+operation to another. Never detach a VMM data disk until guest writes are
+stopped, and never delete a volume until the server observes it as idle and
+unattached.
 
 After apply, distinguish three outcomes: rejected (no change accepted),
 dispatched (accepted but not yet observed), and verified (the matching read

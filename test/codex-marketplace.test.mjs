@@ -75,6 +75,9 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   }
   const setupSkill = readFileSync(join(installedRoot, "skills", "vappcloud-setup", "SKILL.md"), "utf8");
   assert.match(setupSkill, /openid,profile,email,vapp:read/);
+  for (const scope of ["vapp:clouds.write", "vapp:devices.write", "vapp:vmms.write", "vapp:networking.write", "vapp:iam.write", "vapp:domains.write"]) {
+    assert.match(setupSkill, new RegExp(scope.replace(".", "\\.")));
+  }
   assert.doesNotMatch(setupSkill, /request `openid,offline_access/);
   const mcp = JSON.parse(readFileSync(join(installedRoot, ".mcp.json"), "utf8"));
   assert.equal(mcp.mcpServers["vappcloud-api"].type, "streamable-http");
@@ -85,4 +88,9 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   assert.equal(portableMcp.mcpServers["vappcloud-api"].type, "streamable-http");
   assert.equal(portableMcp.mcpServers["vappcloud-api"].url, "https://api.stage.4lock.dev/mcp");
   assert.deepEqual(Object.keys(portableMcp.mcpServers), ["vappcloud-api"]);
+  const referenceText = readFileSync(join(installedRoot, "references", "vappcloud-agent-reference.md"), "utf8");
+  for (const capability of ["cloud providers", "secondary VMMs", "networking/VPN", "IAM", "domains", "volumes"]) {
+    assert.match(referenceText, new RegExp(capability.replace("/", "\\/"), "i"));
+  }
+  assert.match(referenceText, /plan_platform_action/);
 });
