@@ -12,9 +12,11 @@ before setup.
 2. If the host reports that authentication is required, use its client-managed
    sign-in flow. Never ask the user to paste a bearer token into chat or plugin
    files.
-   For Codex, request `openid,profile,email,vapp:read` plus
-   `vapp:apps.write` and `vapp:volumes.write` when the user intends to use the
-   advertised write workflows. Do not request `offline_access` explicitly:
+   For Codex, request `openid,profile,email,vapp:read` plus only the capability
+   scopes needed for the user's intended workflows: `vapp:apps.write`,
+   `vapp:volumes.write`, `vapp:clouds.write`, `vapp:devices.write`,
+   `vapp:vmms.write`, `vapp:networking.write`, `vapp:iam.write`, and
+   `vapp:domains.write`. Do not request `offline_access` explicitly:
    4lock-auth issues a refresh token to registered refresh-capable clients, while
    OIDC excludes `offline_access` from the refresh token's reusable scope set.
    Repeating it during refresh causes a standards-compliant `invalid_scope` error.
