@@ -75,11 +75,25 @@ test("networking acceptance requires the live signed setup actions", () => {
   assert.throws(() => inspectStatus(status(), { requireNetworking: true }), /Networking setup actions not advertised/);
   const networking = status({ tools: {
     whoami: { name: "whoami" }, list_devices: { name: "list_devices" },
-    plan_platform_action: { name: "plan_platform_action", inputSchema: {
+    platform_action: { name: "platform_action", inputSchema: {
       properties: { action: { enum: ["cidr_pool_create", "cidr_pool_set_default", "rendezvous_create"] } },
     } },
   } });
   assert.equal(inspectStatus(networking, { requireNetworking: true }).authenticated_catalog, "passed");
-  networking.data[0].tools.plan_platform_action.inputSchema.properties.action.enum.pop();
+  networking.data[0].tools.platform_action.inputSchema.properties.action.enum.pop();
   assert.throws(() => inspectStatus(networking, { requireNetworking: true }), /rendezvous_create/);
+});
+
+
+test("direct acceptance rejects legacy-only catalogs and plan/confirmation inputs", () => {
+  assert.throws(() => inspectStatus(status(), { requireDirectActions: true }), /Direct action tools not advertised/);
+  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action"];
+  const tools = Object.fromEntries(names.map((name) => [name, { name, inputSchema: { properties: { account_id: {} } } }]));
+  const direct = status({ tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" }, ...tools } });
+  assert.equal(inspectStatus(direct, { requireDirectActions: true }).authenticated_catalog, "passed");
+  for (const field of ["plan", "plan_token", "confirm", "confirmation"]) {
+    tools.platform_action.inputSchema.properties[field] = {};
+    assert.throws(() => inspectStatus(direct, { requireDirectActions: true }), /without a plan or confirmation/);
+    delete tools.platform_action.inputSchema.properties[field];
+  }
 });

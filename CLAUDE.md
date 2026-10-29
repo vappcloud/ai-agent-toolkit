@@ -15,7 +15,7 @@ than duplicating them between skill files.
 - Never add cloud credentials, private repository names, undocumented API
   endpoints, arbitrary shell execution, or arbitrary extension operations.
 - Writes must use only tools advertised by the official API MCP, satisfy its
-  authorization and confirmation schema, and be followed by a matching read.
+  authorization and validation schema, and be followed by a matching read.
 
 ## Verify
 

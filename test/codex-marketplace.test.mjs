@@ -92,5 +92,10 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   for (const capability of ["cloud providers", "secondary VMMs", "networking/VPN", "IAM", "domains", "volumes"]) {
     assert.match(referenceText, new RegExp(capability.replace("/", "\\/"), "i"));
   }
-  assert.match(referenceText, /plan_platform_action/);
+  for (const tool of ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action"]) {
+    assert(referenceText.includes(tool), `installed reference omits direct tool ${tool}`);
+  }
+  const operationSkill = readFileSync(join(installedRoot, "skills", "vappcloud", "SKILL.md"), "utf8");
+  assert.match(operationSkill, /do not ask for a separate plan approval/);
+  assert.doesNotMatch(operationSkill, /wait for the user's explicit approval/);
 });
