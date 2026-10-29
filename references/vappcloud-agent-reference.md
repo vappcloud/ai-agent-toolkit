@@ -73,9 +73,7 @@ revision checks, and the host's own policy still apply.
 
 Each tool validates current state and performs its supported action in one call.
 It returns the result, checks, warnings, and read-back guidance. Discover its live
-schema instead of assuming an action or field exists. Legacy `plan_*` and
-`apply_plan` tools are deprecated compatibility interfaces; do not use them for
-new workflows when the direct tool exists. Never synthesize an arbitrary API call
+schema instead of assuming an action or field exists. Never synthesize an arbitrary API call
 or bypass validation because a direct action was refused.
 
 The expanded platform workflows are:

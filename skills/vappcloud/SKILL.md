@@ -25,8 +25,7 @@ complete.
    tool: `install_app`, `app_action`, `set_app_inputs`, `manage_volume`,
    `platform_action`, or `vmm_image_action`. An explicit task request authorizes
    its in-scope actions; do not ask for a separate plan approval. Report relevant
-   effects and warnings without adding a confirmation round trip. Legacy
-   `plan_*` and `apply_plan` tools are deprecated compatibility interfaces.
+   effects and warnings without adding a confirmation round trip.
 6. Perform a matching read-back before claiming success. Treat a dispatched
    lifecycle action, registrar order, or asynchronous storage operation as
    pending until observed.

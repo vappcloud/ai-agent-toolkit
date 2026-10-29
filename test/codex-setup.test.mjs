@@ -71,7 +71,7 @@ test("host errors and timeouts fail acceptance and clean up the process", async 
 });
 
 
-test("networking acceptance requires the live signed setup actions", () => {
+test("networking acceptance requires the live direct setup actions", () => {
   assert.throws(() => inspectStatus(status(), { requireNetworking: true }), /Networking setup actions not advertised/);
   const networking = status({ tools: {
     whoami: { name: "whoami" }, list_devices: { name: "list_devices" },
@@ -95,5 +95,15 @@ test("direct acceptance rejects legacy-only catalogs and plan/confirmation input
     tools.platform_action.inputSchema.properties[field] = {};
     assert.throws(() => inspectStatus(direct, { requireDirectActions: true }), /without a plan or confirmation/);
     delete tools.platform_action.inputSchema.properties[field];
+  }
+});
+
+
+test("direct-only acceptance refuses an advertised plan/apply protocol", () => {
+  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action"];
+  const tools = Object.fromEntries(names.map((name) => [name, { name, inputSchema: { properties: { account_id: {} } } }]));
+  for (const name of ["plan_install", "plan_platform_action", "apply_plan"]) {
+    const result = status({ tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" }, ...tools, [name]: { name } } });
+    assert.throws(() => inspectStatus(result, { requireDirectActions: true }), /Removed plan\/apply tools are still advertised/);
   }
 });

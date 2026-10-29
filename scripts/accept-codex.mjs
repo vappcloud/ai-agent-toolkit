@@ -26,6 +26,8 @@ export function inspectStatus(result, { requireNetworking = false, requireDirect
   }
   if (requireDirectActions) {
     const catalog = Object.values(server.tools || {});
+    const legacy = names.filter((name) => name.startsWith("plan_") || name === "apply_plan");
+    if (legacy.length) throw new Error(`Removed plan/apply tools are still advertised: ${legacy.join(", ")}. Deploy the direct-only MCP update.`);
     const missing = directTools.filter((name) => !names.includes(name));
     if (missing.length) throw new Error(`Direct action tools not advertised: ${missing.join(", ")}. Deploy the official MCP update and retry.`);
     for (const tool of catalog.filter((tool) => directTools.includes(tool.name))) {

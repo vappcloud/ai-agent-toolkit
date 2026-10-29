@@ -64,8 +64,7 @@ unauthenticated OAuth transport probe. Complete acceptance also requires calling
 An authorized task executes through `install_app`, `app_action`,
 `set_app_inputs`, `manage_volume`, `platform_action`, or `vmm_image_action`.
 The server validates the account, permissions, current state, and request before
-writing. There is no required plan/approve/apply exchange. Legacy plan/apply
-tools remain deprecated compatibility interfaces. Verify results through the
+writing. There is no required plan/approve/apply exchange. Verify results through the
 matching read tools; an accepted asynchronous operation is still pending.
 
 Check live discovery with `npm run acceptance:codex -- --direct-actions`.
