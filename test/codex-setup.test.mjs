@@ -69,3 +69,41 @@ test("host errors and timeouts fail acceptance and clean up the process", async 
   const missing = fakeHost((child) => child.emit("error", new Error("ENOENT")));
   await assert.rejects(discover({ launch: missing.launch }), /Install the Codex CLI/);
 });
+
+
+test("networking acceptance requires the live direct setup actions", () => {
+  assert.throws(() => inspectStatus(status(), { requireNetworking: true }), /Networking setup actions not advertised/);
+  const networking = status({ tools: {
+    whoami: { name: "whoami" }, list_devices: { name: "list_devices" },
+    platform_action: { name: "platform_action", inputSchema: {
+      properties: { action: { enum: ["cidr_pool_create", "cidr_pool_set_default", "rendezvous_create"] } },
+    } },
+  } });
+  assert.equal(inspectStatus(networking, { requireNetworking: true }).authenticated_catalog, "passed");
+  networking.data[0].tools.platform_action.inputSchema.properties.action.enum.pop();
+  assert.throws(() => inspectStatus(networking, { requireNetworking: true }), /rendezvous_create/);
+});
+
+
+test("direct acceptance rejects legacy-only catalogs and plan/confirmation inputs", () => {
+  assert.throws(() => inspectStatus(status(), { requireDirectActions: true }), /Direct action tools not advertised/);
+  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action"];
+  const tools = Object.fromEntries(names.map((name) => [name, { name, inputSchema: { properties: { account_id: {} } } }]));
+  const direct = status({ tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" }, ...tools } });
+  assert.equal(inspectStatus(direct, { requireDirectActions: true }).authenticated_catalog, "passed");
+  for (const field of ["plan", "plan_token", "confirm", "confirmation"]) {
+    tools.platform_action.inputSchema.properties[field] = {};
+    assert.throws(() => inspectStatus(direct, { requireDirectActions: true }), /without a plan or confirmation/);
+    delete tools.platform_action.inputSchema.properties[field];
+  }
+});
+
+
+test("direct-only acceptance refuses an advertised plan/apply protocol", () => {
+  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action"];
+  const tools = Object.fromEntries(names.map((name) => [name, { name, inputSchema: { properties: { account_id: {} } } }]));
+  for (const name of ["plan_install", "plan_platform_action", "apply_plan"]) {
+    const result = status({ tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" }, ...tools, [name]: { name } } });
+    assert.throws(() => inspectStatus(result, { requireDirectActions: true }), /Removed plan\/apply tools are still advertised/);
+  }
+});

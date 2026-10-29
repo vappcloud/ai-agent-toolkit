@@ -50,11 +50,36 @@ Run this from the plugin root. It starts Codex-managed browser sign-in with read
 scopes, then requires the live MCP catalog to include `whoami` and an inventory
 tool. Credentials stay with Codex. For lifecycle work, request only the additional
 capability scopes described in the setup skill. To check an existing connection
-without starting sign-in, run `npm run acceptance:codex`.
+without starting sign-in, run `npm run acceptance:codex`. For account networking
+setup capabilities, run `npm run acceptance:codex -- --networking`; follow the
+[networking setup workflow](references/vappcloud-agent-reference.md#networking-setup)
+for authorized direct actions and live readiness checks.
 
 The authenticated catalog check is separate from package installation and the
 unauthenticated OAuth transport probe. Complete acceptance also requires calling
 `whoami` and an advertised inventory read in the chat.
+
+## Direct actions
+
+An authorized task executes through `install_app`, `app_action`,
+`set_app_inputs`, `manage_volume`, `platform_action`, or `vmm_image_action`.
+The server validates the account, permissions, current state, and request before
+writing. There is no required plan/approve/apply exchange. Verify results through the
+matching read tools; an accepted asynchronous operation is still pending.
+
+Check live discovery with `npm run acceptance:codex -- --direct-actions`.
+
+## ARM64 AI workstation images
+
+The plugin includes a reviewed Ubuntu Desktop ARM64 image context that pins
+Codex CLI and Claude Code. Through the official MCP, use `vmm_image_action` to
+import the toolkit context by immutable commit, build it on an online device,
+and create a secondary GUI VMM from the ready device-local image. Each authorized step runs
+in one call and is read back; arbitrary repositories
+and arbitrary shell input are not exposed.
+
+See the [agent reference](references/vappcloud-agent-reference.md#arm64-ai-workstation-workflow)
+for the complete workflow and verification requirements.
 
 ## Verify the package
 

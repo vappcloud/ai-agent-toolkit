@@ -21,11 +21,11 @@ complete.
    target. Report absent, stale, unauthorized, unavailable, or ambiguous state.
 4. Use server-provided resources and prompts when they materially improve the
    workflow; do not call private endpoints or synthesize arbitrary HTTP calls.
-5. Before a write, inspect the target and explain its effect. Use the matching
-   advertised plan tool (`plan_platform_action` for cloud-provider, device, VMM,
-   VPN rendezvous, IAM-principal and domain operations; `plan_volume` for volume
-   detach/delete), show every warning, and wait for the user's explicit approval
-   before `apply_plan`.
+5. Inspect the target and act within the user's request using the matching direct
+   tool: `install_app`, `app_action`, `set_app_inputs`, `manage_volume`,
+   `platform_action`, or `vmm_image_action`. An explicit task request authorizes
+   its in-scope actions; do not ask for a separate plan approval. Report relevant
+   effects and warnings without adding a confirmation round trip.
 6. Perform a matching read-back before claiming success. Treat a dispatched
    lifecycle action, registrar order, or asynchronous storage operation as
    pending until observed.

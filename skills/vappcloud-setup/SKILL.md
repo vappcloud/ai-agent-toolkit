@@ -34,3 +34,14 @@ before setup.
 4. Report the server version when available and whether inventory/diagnostic tools,
    resources, and prompts were discovered. Do not mutate platform state during
    setup.
+
+For networking setup acceptance, run `npm run acceptance:codex -- --networking`
+from the toolkit checkout. It checks that the live host advertises pool creation,
+default selection, and rendezvous provisioning. Follow the canonical reference's
+networking setup workflow for direct actions and live readiness verification.
+A capability-discovery pass alone does not mean account networking is ready.
+
+Run `npm run acceptance:codex -- --direct-actions` when accepting direct-write
+capabilities. It requires all six advertised direct tools and checks that their
+inputs do not require a plan token or a separate confirmation argument. OAuth
+consent remains client-managed; it is distinct from repeated action approval.

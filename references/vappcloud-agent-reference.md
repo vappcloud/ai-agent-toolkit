@@ -57,14 +57,24 @@ prompts for device triage and audits when they match the user's request.
 
 ## Writes
 
-Official API writes are governed by the live server's advertised tool schema,
-role checks, confirmation fields, and server-side policy. Never assume a write
-tool exists based only on this document.
+Use the advertised direct action tools for authorized changes. The user's request
+is sufficient authorization for an in-scope action; do not insert a separate
+"approve this plan" exchange. Tool permissions, account membership, validation,
+revision checks, and the host's own policy still apply.
 
-Current writes use a two-step plan/apply protocol. Discover the live schemas for
-`plan_install`, `plan_app_action`, `plan_set_inputs`, `plan_volume`, or
-`plan_platform_action`, then pass the returned plan token to `apply_plan`. Never
-construct or edit a plan token yourself.
+| Workflow | Direct tool |
+|---|---|
+| Marketplace installation | `install_app` |
+| Restart, stop, rewire, scale | `app_action` |
+| App inputs | `set_app_inputs` |
+| Storage lifecycle | `manage_volume` |
+| Providers, devices, VMMs, networking, IAM, domains | `platform_action` |
+| Curated workstation image import/build/create | `vmm_image_action` |
+
+Each tool validates current state and performs its supported action in one call.
+It returns the result, checks, warnings, and read-back guidance. Discover its live
+schema instead of assuming an action or field exists. Never synthesize an arbitrary API call
+or bypass validation because a direct action was refused.
 
 The expanded platform workflows are:
 
@@ -72,8 +82,13 @@ The expanded platform workflows are:
 - devices: apply/retry an update or decommission;
 - secondary VMMs: start, stop, restart, or delete (the default VMM follows its
   device lifecycle and must not be operated as a secondary VMM);
+- VMM images: list reusable templates and device-local builds, import the
+  official AI-workstation context by immutable commit, build it on an online
+  device, follow progress to `ready`, and create a secondary ARM64 GUI VMM from
+  the ready image;
 - networking/VPN: inspect CIDR pools, named CIDRs, security groups,
-  rendezvous/readiness, and revision-pinned rendezvous deletion;
+  rendezvous/readiness; create CIDR pools, select a default pool with its observed
+  revision, provision managed rendezvous, and delete rendezvous with its observed revision;
 - IAM: inspect roles, principals, policies and groups, and update a principal
   with its observed authorization version;
 - domains: inspect/search domains, renew a domain, or replace nameservers;
@@ -87,17 +102,73 @@ Before any write:
 
 1. Read and identify the exact target.
 2. Explain the effect and irreversible, disruptive, or billable consequences.
-3. Use only the official advertised tool and satisfy its confirmation fields.
+3. Call the matching direct tool within the user’s authorized scope.
 4. Read the target again and report observed state. A dispatched command without
    matching read-back is changed-but-unverified, not successful.
 
-Destructive operations require their capability-specific scope and explicit
-confirmation of the exact signed plan. Never broaden authorization from one
-operation to another. Never detach a VMM data disk until guest writes are
-stopped, and never delete a volume until the server observes it as idle and
-unattached.
+Capability-specific scopes and the user's requested scope remain mandatory.
+Do not broaden authorization from one target or operation to another. Ask only
+when information or authorization is actually missing, such as an ambiguous
+high-impact target or irreversible persistent-data loss outside the request.
+Never detach a VMM data disk until guest writes are stopped, and never delete a
+volume until the server observes it as idle and unattached.
 
-After apply, distinguish three outcomes: rejected (no change accepted),
-dispatched (accepted but not yet observed), and verified (the matching read
-shows the requested state). Retry only idempotent plans when the server says a
-retry is safe; otherwise inspect the target and create a fresh plan.
+Distinguish rejected (no change accepted), dispatched (accepted but not yet
+observed), and verified (matching read shows the requested state). An ambiguous
+write response may have changed state: inspect the target before any retry, and
+retry only when the supported lifecycle establishes it is safe.
+
+## Networking setup
+
+First inspect `readiness`, `cidr_pools`, and `rendezvous` with
+`list_network_resources` for the selected account. An absent rendezvous may return
+not-found; an access error is not evidence that provisioning is safe.
+
+Discover `platform_action` before using these actions:
+
+1. `cidr_pool_create`: provide `pool_name`, `pool_purpose` (`vmm`,
+   `vapp_endpoint`, or `vapp_service`), `cidr`, `allocation_prefix`, and
+   `is_default`. Use separate, non-overlapping private ranges compatible with
+   the account and client networks. Do not invent ranges without checking them.
+2. `cidr_pool_set_default`: provide the existing pool's `target_id`. The tool
+   preserves its configuration and pins its observed revision; a concurrent
+   update requires a fresh read and action.
+3. `rendezvous_create`: choose a connected provider advertised as supporting
+   managed rendezvous, then supply `provider_connection_id`,
+   `desired_replica_count`, and `mesh_cidr`. Public `ssh_authorized_keys` are
+   optional; never supply private keys. Show the cloud billing warning.
+
+Execute each authorized action with `platform_action`; no separate plan or
+confirmation exchange is required. Read back pools after each pool write. After rendezvous
+provisioning, read its state and `readiness` until ready or a concrete failure;
+an accepted provisioning request alone does not verify setup. Do not replay a
+create blindly after a lost response: inspect the account first.
+
+Run `npm run acceptance:codex -- --networking` to verify the host discovers all
+three setup actions. This checks capability discovery only; live networking
+setup passes only when all three default pools and ready rendezvous are observed.
+
+## ARM64 AI workstation workflow
+
+The public toolkit carries one reviewed build context at
+`vmm-images/codex-claude-arm64`. The MCP never accepts arbitrary repositories,
+branches, scripts, or package versions for this workflow. It imports only this
+repository at an immutable 40-character commit, and the context pins both agent
+packages.
+
+1. Use `list_devices` to select an online ARM64-capable image-builder host.
+2. Call `vmm_image_action` with `import_ai_workstation_context` and the reviewed
+   toolkit commit. Keep the returned upload ID.
+3. Call `vmm_image_action` with `build_ai_workstation_image` with that upload ID, target device, and an
+   image version. Poll `get_vmm_image_build` until the
+   state is `ready` or `failed`.
+4. Only for a ready image, call `vmm_image_action` with `create_ai_workstation_vmm` on the same device.
+   The default shape is 4 CPU, 8192 MiB RAM, and 81920 MiB disk; the action validates
+   available capacity before creating the VMM.
+5. After creation, poll `get_resource` for the new VMM until it is running and
+   healthy. A dispatched create is not success. Verify `codex --version` and
+   `claude --version` through the supported guest console before treating the
+   image as accepted for future VMMs.
+
+Ready images are device-local. Reuse on the same host is supported; another
+host must run its own image build from the same immutable context.
