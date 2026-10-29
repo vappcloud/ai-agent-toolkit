@@ -73,7 +73,8 @@ The expanded platform workflows are:
 - secondary VMMs: start, stop, restart, or delete (the default VMM follows its
   device lifecycle and must not be operated as a secondary VMM);
 - networking/VPN: inspect CIDR pools, named CIDRs, security groups,
-  rendezvous/readiness, and revision-pinned rendezvous deletion;
+  rendezvous/readiness; create CIDR pools, select a default pool with its observed
+  revision, provision managed rendezvous, and delete rendezvous with its observed revision;
 - IAM: inspect roles, principals, policies and groups, and update a principal
   with its observed authorization version;
 - domains: inspect/search domains, renew a domain, or replace nameservers;
@@ -101,3 +102,33 @@ After apply, distinguish three outcomes: rejected (no change accepted),
 dispatched (accepted but not yet observed), and verified (the matching read
 shows the requested state). Retry only idempotent plans when the server says a
 retry is safe; otherwise inspect the target and create a fresh plan.
+
+## Networking setup
+
+First inspect `readiness`, `cidr_pools`, and `rendezvous` with
+`list_network_resources` for the selected account. An absent rendezvous may return
+not-found; an access error is not evidence that provisioning is safe.
+
+Discover `plan_platform_action` before using these actions:
+
+1. `cidr_pool_create`: provide `pool_name`, `pool_purpose` (`vmm`,
+   `vapp_endpoint`, or `vapp_service`), `cidr`, `allocation_prefix`, and
+   `is_default`. Use separate, non-overlapping private ranges compatible with
+   the account and client networks. Do not invent ranges without checking them.
+2. `cidr_pool_set_default`: provide the existing pool's `target_id`. The plan
+   preserves its configuration and pins its observed revision; a concurrent
+   update requires a new plan.
+3. `rendezvous_create`: choose a connected provider advertised as supporting
+   managed rendezvous, then supply `provider_connection_id`,
+   `desired_replica_count`, and `mesh_cidr`. Public `ssh_authorized_keys` are
+   optional; never supply private keys. Show the cloud billing warning.
+
+For each action, show the exact signed plan and warnings, obtain confirmation,
+then call `apply_plan`. Read back pools after each pool write. After rendezvous
+provisioning, read its state and `readiness` until ready or a concrete failure;
+an accepted provisioning request alone does not verify setup. Do not replay a
+create blindly after a lost response: inspect the account first.
+
+Run `npm run acceptance:codex -- --networking` to verify the host discovers all
+three setup actions. This checks capability discovery only; live networking
+setup passes only when all three default pools and ready rendezvous are observed.

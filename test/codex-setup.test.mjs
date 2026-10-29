@@ -69,3 +69,17 @@ test("host errors and timeouts fail acceptance and clean up the process", async 
   const missing = fakeHost((child) => child.emit("error", new Error("ENOENT")));
   await assert.rejects(discover({ launch: missing.launch }), /Install the Codex CLI/);
 });
+
+
+test("networking acceptance requires the live signed setup actions", () => {
+  assert.throws(() => inspectStatus(status(), { requireNetworking: true }), /Networking setup actions not advertised/);
+  const networking = status({ tools: {
+    whoami: { name: "whoami" }, list_devices: { name: "list_devices" },
+    plan_platform_action: { name: "plan_platform_action", inputSchema: {
+      properties: { action: { enum: ["cidr_pool_create", "cidr_pool_set_default", "rendezvous_create"] } },
+    } },
+  } });
+  assert.equal(inspectStatus(networking, { requireNetworking: true }).authenticated_catalog, "passed");
+  networking.data[0].tools.plan_platform_action.inputSchema.properties.action.enum.pop();
+  assert.throws(() => inspectStatus(networking, { requireNetworking: true }), /rendezvous_create/);
+});

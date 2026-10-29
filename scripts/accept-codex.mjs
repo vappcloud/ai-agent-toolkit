@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const serverName = "vappcloud-api";
 
-export function inspectStatus(result) {
+export function inspectStatus(result, { requireNetworking = false } = {}) {
   const server = result.data?.find((entry) => entry.name === serverName);
   if (!server) throw new Error("vappcloud-api is not registered. Install ai-agent-toolkit@vappcloud first.");
   if (server.authStatus === "notLoggedIn" || server.runtimeStatus === "authenticationRequired"
@@ -15,6 +15,13 @@ export function inspectStatus(result) {
   const names = Object.values(server.tools || {}).map((tool) => tool.name);
   if (!names.includes("whoami") || !names.some((name) => ["list_apps", "list_devices"].includes(name))) {
     throw new Error("vappcloud-api did not advertise whoami and an inventory read; setup has not passed.");
+  }
+  if (requireNetworking) {
+    const platform = Object.values(server.tools || {}).find((tool) => tool.name === "plan_platform_action");
+    const actions = platform?.inputSchema?.properties?.action?.enum || [];
+    const missing = ["cidr_pool_create", "cidr_pool_set_default", "rendezvous_create"]
+      .filter((action) => !actions.includes(action));
+    if (missing.length) throw new Error(`Networking setup actions not advertised: ${missing.join(", ")}. Deploy the official MCP update and retry.`);
   }
   return {
     server: serverName,
@@ -30,7 +37,7 @@ export function inspectStatus(result) {
 
 // Use the client's supported app-server API. Codex owns OAuth credentials and
 // the MCP connection; this checker never reads tokens or calls platform HTTP.
-export async function discover({ launch = spawn, timeoutMs = 45_000 } = {}) {
+export async function discover({ launch = spawn, timeoutMs = 45_000, requireNetworking = false } = {}) {
   const child = launch("codex", ["app-server", "--stdio"], { stdio: ["pipe", "pipe", "ignore"] });
   const lines = createInterface({ input: child.stdout });
   const pending = new Map();
@@ -64,7 +71,7 @@ export async function discover({ launch = spawn, timeoutMs = 45_000 } = {}) {
       capabilities: { experimentalApi: true },
     });
     child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
-    return inspectStatus(await request("mcpServerStatus/list", { serverName, detail: "full" }));
+    return inspectStatus(await request("mcpServerStatus/list", { serverName, detail: "full" }), { requireNetworking });
   } finally {
     clearTimeout(timer);
     lines.close();
@@ -74,14 +81,14 @@ export async function discover({ launch = spawn, timeoutMs = 45_000 } = {}) {
 }
 
 export async function main(args = process.argv.slice(2)) {
-  if (args.some((arg) => arg !== "--login")) throw new Error("Usage: node scripts/accept-codex.mjs [--login]");
+  if (args.some((arg) => !["--login", "--networking"].includes(arg))) throw new Error("Usage: node scripts/accept-codex.mjs [--login] [--networking]");
   if (args.includes("--login")) {
     const login = spawnSync("codex", ["mcp", "login", serverName, "--scopes", "openid,profile,email,vapp:read"], {
       stdio: "inherit",
     });
     if (login.error || login.status !== 0) throw new Error("Codex-managed sign-in did not complete. Retry npm run setup:codex.");
   }
-  console.log(JSON.stringify(await discover(), null, 2));
+  console.log(JSON.stringify(await discover({ requireNetworking: args.includes("--networking") }), null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
