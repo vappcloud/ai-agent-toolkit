@@ -9,9 +9,17 @@ Read the canonical [vAppCloud agent reference](../../references/vappcloud-agent-
 before setup.
 
 1. Verify that the host discovered the `vappcloud-api` Streamable HTTP server.
+   Missing tools alone do not prove a registration failure: OAuth can prevent
+   catalog discovery while skills remain available. On Codex, run
+   `node scripts/accept-codex.mjs` from the plugin root to inspect the host's
+   actual MCP discovery status without reading credentials.
 2. If the host reports that authentication is required, use its client-managed
    sign-in flow. Never ask the user to paste a bearer token into chat or plugin
-   files.
+   files. On Codex, start the supported flow with
+   `codex mcp login vappcloud-api --scopes openid,profile,email,vapp:read`
+   (or run `npm run setup:codex` from the plugin root). Let the user complete
+   sign-in and consent in the browser, then retry discovery and the live reads.
+   Do not stop at missing tools or recommend a restart before checking auth.
    For Codex, request `openid,profile,email,vapp:read` plus only the capability
    scopes needed for the user's intended workflows: `vapp:apps.write`,
    `vapp:volumes.write`, `vapp:clouds.write`, `vapp:devices.write`,

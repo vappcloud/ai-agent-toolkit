@@ -1,0 +1,89 @@
+import { spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
+
+const serverName = "vappcloud-api";
+
+export function inspectStatus(result) {
+  const server = result.data?.find((entry) => entry.name === serverName);
+  if (!server) throw new Error("vappcloud-api is not registered. Install ai-agent-toolkit@vappcloud first.");
+  if (server.authStatus === "notLoggedIn" || server.runtimeStatus === "authenticationRequired"
+      || /OAuth|reauthentication|authorization required/i.test(server.toolsError || "")) {
+    throw new Error("Sign-in required. Run npm run setup:codex to use Codex-managed OAuth, then retry.");
+  }
+  if (server.toolsError) throw new Error("vappcloud-api tool discovery failed. Inspect its connection in Codex MCP settings.");
+  const names = Object.values(server.tools || {}).map((tool) => tool.name);
+  if (!names.includes("whoami") || !names.some((name) => ["list_apps", "list_devices"].includes(name))) {
+    throw new Error("vappcloud-api did not advertise whoami and an inventory read; setup has not passed.");
+  }
+  return {
+    server: serverName,
+    version: server.serverInfo?.version ?? null,
+    authenticated_catalog: "passed",
+    tools: names.length,
+    resources: server.resources?.length ?? 0,
+    resource_templates: server.resourceTemplates?.length ?? 0,
+    prompts_advertised: server.serverCapabilities?.prompts != null,
+    next: "Call whoami and an advertised inventory read in your Codex chat.",
+  };
+}
+
+// Use the client's supported app-server API. Codex owns OAuth credentials and
+// the MCP connection; this checker never reads tokens or calls platform HTTP.
+export async function discover({ launch = spawn, timeoutMs = 45_000 } = {}) {
+  const child = launch("codex", ["app-server", "--stdio"], { stdio: ["pipe", "pipe", "ignore"] });
+  const lines = createInterface({ input: child.stdout });
+  const pending = new Map();
+  let sequence = 0;
+  let timer;
+  const failPending = (error) => {
+    for (const { reject } of pending.values()) reject(error);
+    pending.clear();
+  };
+  child.on("error", () => failPending(new Error("Could not start Codex. Install the Codex CLI and add it to PATH.")));
+  child.stdin.on("error", () => failPending(new Error("Codex closed its input before MCP discovery completed.")));
+  child.on("exit", () => failPending(new Error("Codex exited before MCP discovery completed.")));
+  lines.on("line", (line) => {
+    let message;
+    try { message = JSON.parse(line); } catch { return; }
+    const request = pending.get(message.id);
+    if (!request) return;
+    pending.delete(message.id);
+    if (message.error) request.reject(new Error("Codex rejected MCP discovery. Update the Codex client and retry."));
+    else request.resolve(message.result);
+  });
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = ++sequence;
+    pending.set(id, { resolve, reject });
+    child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
+  });
+  try {
+    timer = setTimeout(() => failPending(new Error("Codex MCP discovery timed out. Check connectivity and retry.")), timeoutMs);
+    await request("initialize", {
+      clientInfo: { name: "vappcloud-setup", version: "1" },
+      capabilities: { experimentalApi: true },
+    });
+    child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
+    return inspectStatus(await request("mcpServerStatus/list", { serverName, detail: "full" }));
+  } finally {
+    clearTimeout(timer);
+    lines.close();
+    child.stdin.end();
+    child.kill();
+  }
+}
+
+export async function main(args = process.argv.slice(2)) {
+  if (args.some((arg) => arg !== "--login")) throw new Error("Usage: node scripts/accept-codex.mjs [--login]");
+  if (args.includes("--login")) {
+    const login = spawnSync("codex", ["mcp", "login", serverName, "--scopes", "openid,profile,email,vapp:read"], {
+      stdio: "inherit",
+    });
+    if (login.error || login.status !== 0) throw new Error("Codex-managed sign-in did not complete. Retry npm run setup:codex.");
+  }
+  console.log(JSON.stringify(await discover(), null, 2));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+}

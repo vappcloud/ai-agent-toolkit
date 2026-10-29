@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import test from "node:test";
+import { discover, inspectStatus } from "../scripts/accept-codex.mjs";
+
+const status = (overrides = {}) => ({ data: [{
+  name: "vappcloud-api", authStatus: "oAuth", toolsError: null,
+  tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" } },
+  resources: [], resourceTemplates: [], ...overrides,
+}] });
+
+test("installed skills without authentication cannot pass setup", () => {
+  assert.throws(() => inspectStatus(status({ authStatus: "notLoggedIn", tools: {} })), /Sign-in required.*setup:codex/);
+  assert.throws(() => inspectStatus(status({ toolsError: "OAuth authorization required" })), /Sign-in required/);
+  assert.throws(() => inspectStatus(status({ runtimeStatus: "authenticationRequired" })), /Sign-in required/);
+});
+
+test("distinguishes missing registration, transport failure and incomplete catalogs", () => {
+  assert.throws(() => inspectStatus({ data: [] }), /not registered/);
+  assert.throws(() => inspectStatus(status({ toolsError: "secret-bearing upstream error" })), /tool discovery failed/);
+  assert.throws(() => inspectStatus(status({ tools: {} })), /has not passed/);
+  assert.throws(() => inspectStatus(status({ tools: { whoami: { name: "whoami" } } })), /has not passed/);
+});
+
+test("successful discovery reports only acceptance metadata", () => {
+  const result = inspectStatus(status({ serverInfo: { version: "1.2.3" }, serverCapabilities: { prompts: {} } }));
+  assert.equal(result.authenticated_catalog, "passed");
+  assert.equal(result.version, "1.2.3");
+  assert.equal(result.tools, 2);
+  assert.equal(result.prompts_advertised, true);
+  assert.equal(inspectStatus(status()).version, null);
+});
+
+function fakeHost(reply) {
+  const child = new EventEmitter();
+  child.stdin = new PassThrough();
+  child.stdout = new PassThrough();
+  child.killed = false;
+  child.kill = () => { child.killed = true; };
+  const requests = [];
+  child.stdin.on("data", (data) => {
+    const message = JSON.parse(data.toString());
+    requests.push(message);
+    if (message.id) queueMicrotask(() => reply(child, message));
+  });
+  return { child, requests, launch: () => child };
+}
+
+test("uses native host discovery, never a platform HTTP or write tool", async () => {
+  const host = fakeHost((child, message) => child.stdout.write(`${JSON.stringify({
+    id: message.id, result: message.method === "initialize" ? {} : status(),
+  })}\n`));
+  assert.equal((await discover({ launch: host.launch })).authenticated_catalog, "passed");
+  assert.deepEqual(host.requests.map((request) => request.method), ["initialize", "initialized", "mcpServerStatus/list"]);
+  assert.equal(host.requests[2].params.serverName, "vappcloud-api");
+  assert.equal(host.child.killed, true);
+});
+
+test("host errors and timeouts fail acceptance and clean up the process", async () => {
+  const rejected = fakeHost((child, message) => child.stdout.write(`${JSON.stringify({ id: message.id, error: { message: "private" } })}\n`));
+  await assert.rejects(discover({ launch: rejected.launch }), /Codex rejected MCP discovery/);
+  assert.equal(rejected.child.killed, true);
+  const timeout = fakeHost(() => {});
+  await assert.rejects(discover({ launch: timeout.launch, timeoutMs: 10 }), /timed out/);
+  assert.equal(timeout.child.killed, true);
+  const exited = fakeHost((child) => child.emit("exit", 1));
+  await assert.rejects(discover({ launch: exited.launch }), /exited before/);
+  const missing = fakeHost((child) => child.emit("error", new Error("ENOENT")));
+  await assert.rejects(discover({ launch: missing.launch }), /Install the Codex CLI/);
+});

@@ -59,7 +59,7 @@ try {
     env: { ...process.env, npm_config_cache: join(verificationRoot, "npm-cache") },
   }));
   const packedFiles = new Set(packed[0].files.map(({ path }) => path));
-  for (const required of [reference, "skills/vappcloud/SKILL.md", "skills/vappcloud-setup/SKILL.md"]) {
+  for (const required of [reference, "skills/vappcloud/SKILL.md", "skills/vappcloud-setup/SKILL.md", "scripts/accept-codex.mjs"]) {
     if (!packedFiles.has(required)) throw new Error(`npm package omits ${required}`);
   }
   execFileSync("git", ["clone", "--quiet", "--local", ".", cleanRoot]);
@@ -71,6 +71,7 @@ try {
 }
 
 execFileSync(process.execPath, ["--test", "test/codex-marketplace.test.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["--test", "test/codex-setup.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--check", "scripts/accept-mcp.mjs"], { stdio: "inherit" });
 execFileSync("git", ["diff", "--check"], { stdio: "inherit" });
 console.log("ai-agent-toolkit verification passed");

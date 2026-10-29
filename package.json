@@ -22,6 +22,8 @@
   ],
   "scripts": {
     "test": "node scripts/verify.mjs",
+    "setup:codex": "node scripts/accept-codex.mjs --login",
+    "acceptance:codex": "node scripts/accept-codex.mjs",
     "acceptance:runtime": "node scripts/accept-runtime.mjs"
   },
   "engines": {

@@ -18,9 +18,15 @@ tasks:
     cmds:
       - node scripts/accept-mcp.mjs
 
+  codex:acceptance:
+    desc: Require an authenticated live MCP catalog through the installed Codex host
+    cmds:
+      - npm run acceptance:codex
+
   marketplace:acceptance:
     desc: Verify a clean marketplace install and the installed macOS runtime end to end
     cmds:
       - task: verify
       - task: runtime:acceptance
       - task: mcp:acceptance
+      - task: codex:acceptance
