@@ -40,6 +40,22 @@ Restart the client after installation or upgrade. Confirm that `vappcloud-api`
 is discovered, complete the host-managed sign-in flow when prompted, then call
 `whoami` and an advertised inventory read such as `list_apps`.
 
+If skills load but tools are missing, check authentication before reinstalling:
+
+```bash
+npm run setup:codex
+```
+
+Run this from the plugin root. It starts Codex-managed browser sign-in with read
+scopes, then requires the live MCP catalog to include `whoami` and an inventory
+tool. Credentials stay with Codex. For lifecycle work, request only the additional
+capability scopes described in the setup skill. To check an existing connection
+without starting sign-in, run `npm run acceptance:codex`.
+
+The authenticated catalog check is separate from package installation and the
+unauthenticated OAuth transport probe. Complete acceptance also requires calling
+`whoami` and an advertised inventory read in the chat.
+
 ## Verify the package
 
 ```bash
