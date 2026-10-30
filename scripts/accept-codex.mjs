@@ -20,6 +20,10 @@ export function inspectStatus(result, { requireNetworking = false, requireDirect
   if (requireNetworking) {
     const platform = Object.values(server.tools || {}).find((tool) => tool.name === "platform_action");
     const actions = platform?.inputSchema?.properties?.action?.enum || [];
+    const properties = platform?.inputSchema?.properties || {};
+    if (["mesh_cidr", "meshCidr"].some((key) => key in properties)) {
+      throw new Error("Networking setup still advertises a manual mesh CIDR. Deploy the official MCP update that derives it from the account's default VMM pool.");
+    }
     const missing = ["cidr_pool_create", "cidr_pool_set_default", "rendezvous_create"]
       .filter((action) => !actions.includes(action));
     if (missing.length) throw new Error(`Networking setup actions not advertised: ${missing.join(", ")}. Deploy the official MCP update and retry.`);

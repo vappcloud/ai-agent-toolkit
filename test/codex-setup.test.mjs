@@ -80,6 +80,12 @@ test("networking acceptance requires the live direct setup actions", () => {
     } },
   } });
   assert.equal(inspectStatus(networking, { requireNetworking: true }).authenticated_catalog, "passed");
+  for (const field of ["mesh_cidr", "meshCidr"]) {
+    networking.data[0].tools.platform_action.inputSchema.properties[field] = { type: "string" };
+    assert.throws(() => inspectStatus(networking, { requireNetworking: true }), /manual mesh CIDR/);
+    delete networking.data[0].tools.platform_action.inputSchema.properties[field];
+    assert.equal(inspectStatus(networking, { requireNetworking: true }).authenticated_catalog, "passed");
+  }
   networking.data[0].tools.platform_action.inputSchema.properties.action.enum.pop();
   assert.throws(() => inspectStatus(networking, { requireNetworking: true }), /rendezvous_create/);
 });
