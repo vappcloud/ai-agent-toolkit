@@ -135,7 +135,9 @@ Discover `platform_action` before using these actions:
    update requires a fresh read and action.
 3. `rendezvous_create`: choose a connected provider advertised as supporting
    managed rendezvous, then supply `provider_connection_id`,
-   `desired_replica_count`, and `mesh_cidr`. Public `ssh_authorized_keys` are
+   `desired_replica_count`. The server derives the mesh CIDR from the account's
+   default VMM pool; do not ask the user for a separate mesh range or send
+   `mesh_cidr`. Public `ssh_authorized_keys` are
    optional; never supply private keys. Show the cloud billing warning.
 
 Execute each authorized action with `platform_action`; no separate plan or
