@@ -42,6 +42,13 @@ networking setup workflow for direct actions and live readiness verification.
 A capability-discovery pass alone does not mean account networking is ready.
 
 Run `npm run acceptance:codex -- --direct-actions` when accepting direct-write
-capabilities. It requires all six advertised direct tools and checks that their
+capabilities. It requires the advertised direct tools and checks that their
 inputs do not require a plan token or a separate confirmation argument. OAuth
 consent remains client-managed; it is distinct from repeated action approval.
+
+
+Run `npm run acceptance:codex -- --custom-apps --direct-actions` for Custom Apps
+and canvas acceptance. It requires GitHub connection/repository discovery,
+runtime discovery, Git-backed deployment, canvas connection reads, and direct
+input/output wiring. Follow the canonical reference for live deployment and
+application tests; discovering these tools alone does not verify a deployment.

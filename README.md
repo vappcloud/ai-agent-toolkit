@@ -62,12 +62,25 @@ unauthenticated OAuth transport probe. Complete acceptance also requires calling
 ## Direct actions
 
 An authorized task executes through `install_app`, `app_action`,
-`set_app_inputs`, `manage_volume`, `platform_action`, or `vmm_image_action`.
+`set_app_inputs`, `manage_volume`, `platform_action`, `vmm_image_action`,
+`deploy_custom_app`, or `connect_apps`.
 The server validates the account, permissions, current state, and request before
 writing. There is no required plan/approve/apply exchange. Verify results through the
 matching read tools; an accepted asynchronous operation is still pending.
 
 Check live discovery with `npm run acceptance:codex -- --direct-actions`.
+
+## Custom Apps and canvas
+
+Use the official GitHub connection and repository discovery tools, select a
+runtime from `list_app_runtimes`, and deploy with `deploy_custom_app`. Connect
+apps with `connect_apps` using binding IDs from `get_app_interface`, then verify
+the exact edges with `list_canvas_connections`. Database credentials can be wired
+server-side without exposing their values.
+
+Check discovery with `npm run acceptance:codex -- --custom-apps --direct-actions`.
+See the [Custom Apps workflow](references/vappcloud-agent-reference.md#custom-apps-and-canvas-wiring)
+for template pins, placement, manifest contracts, readiness, and application tests.
 
 ## ARM64 AI workstation images
 

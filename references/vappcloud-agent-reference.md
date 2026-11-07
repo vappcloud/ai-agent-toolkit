@@ -65,6 +65,8 @@ revision checks, and the host's own policy still apply.
 | Workflow | Direct tool |
 |---|---|
 | Marketplace installation | `install_app` |
+| Git-backed Custom App deployment | `deploy_custom_app` |
+| Canvas input/output wiring | `connect_apps` |
 | Restart, stop, rewire, scale | `app_action` |
 | App inputs | `set_app_inputs` |
 | Storage lifecycle | `manage_volume` |
@@ -147,6 +149,62 @@ create blindly after a lost response: inspect the account first.
 Run `npm run acceptance:codex -- --networking` to verify the host discovers all
 three setup actions. This checks capability discovery only; live networking
 setup passes only when all three default pools and ready rendezvous are observed.
+
+## Custom Apps and canvas wiring
+
+Use the official Custom Apps tools for repository builds and the canvas tools for
+connections. This workflow is distinct from the curated workstation image import;
+its GitHub connection must grant access to the selected repository. Never supply
+GitHub tokens or substitute platform REST calls when a tool is unavailable.
+
+1. Call `list_github_connections` for the account, then
+   `list_github_repositories` with the selected connection ID. Use the returned
+   numeric provider ID for `deploy_custom_app.github_provider_id`. Confirm the
+   repository, ref, and target account; inaccessible private repositories are an
+   access blocker, not evidence that they do not exist.
+2. Call `list_app_runtimes`. Select an enabled runtime and copy its current
+   `template_revision` and `template_sha256` into the deploy request. These pins
+   bind the build template; do not invent them or reuse stale pins after a
+   rejected revision check. Supply `app_type`, optional `version`, and any
+   install/build/start command overrides using the advertised schema.
+3. Read `list_devices` and `list_vmms` and confirm fresh, running placement on
+   the intended workload device. `cpu_count` and `memory_mb` describe Custom App
+   resources; do not substitute a marketplace resource profile. Preserve existing
+   apps and volumes unless the user requested changing them. A managed rendezvous
+   host is networking infrastructure, not a workload placement target.
+4. Define the app's portable `interface_manifest` with
+   `schema_version: "vapp.interface/v1"` and an `interface` object containing
+   `allow_dynamic_inputs`, `inputs`, and `outputs`. Inputs declare stable field
+   IDs, environment keys, types, sensitivity, and required status. Outputs declare
+   stable IDs, keys, types, sensitivity, and supported sources such as
+   `service_dns` or `service_port`. Put secret values only in the authorized input
+   values, never in manifest defaults, documentation, or output. Declare every
+   required downstream input before deployment.
+5. Call `deploy_custom_app` with the repository, runtime pins, placement, inputs,
+   and resource settings. A dispatched result is pending: use `list_apps`,
+   `get_resource`, and `diagnose_app` to follow actual running/delivered readiness.
+   Read back an ambiguous response before retrying a create. Use lifecycle logs
+   to diagnose a failure; do not repair platform records directly.
+6. Read `get_app_interface` for both apps and `list_canvas_connections` for the
+   account. Use the returned immutable `output_id` and `input_id` binding IDs in
+   `connect_apps` with the source and target app IDs. Display keys are not binding
+   IDs; never synthesize an ID from an environment key. Verify type and sensitivity
+   compatibility. A connection can restart its target app as it receives new
+   inputs; keep the source database and its volume intact.
+7. Read `list_canvas_connections` to confirm the exact source-output to
+   target-input edge, then follow the target to running readiness. Wiring sensitive
+   outputs transfers values server-side; do not read or print credentials to wire
+   a database. Treat a matching edge as wiring evidence, not application success.
+8. Test the real advertised endpoints. For a database-backed API, verify a
+   database query through the API, then verify the client reaches the API. A
+   process-only health endpoint cannot prove database connectivity. Distinguish
+   expected test errors from failures and report startup, wiring, database access,
+   and end-user behavior separately.
+
+Run `npm run acceptance:codex -- --custom-apps --direct-actions` to confirm the
+host advertises the discovery reads, deployment, and connection actions. This is
+capability discovery only; successful builds, running replicas, matching canvas
+edges, and real application requests are separate acceptance checks.
 
 ## ARM64 AI workstation workflow
 
