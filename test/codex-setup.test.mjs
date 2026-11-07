@@ -87,7 +87,7 @@ test("networking acceptance requires the live direct setup actions", () => {
 
 test("direct acceptance rejects legacy-only catalogs and plan/confirmation inputs", () => {
   assert.throws(() => inspectStatus(status(), { requireDirectActions: true }), /Direct action tools not advertised/);
-  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action"];
+  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action", "deploy_custom_app", "connect_apps"];
   const tools = Object.fromEntries(names.map((name) => [name, { name, inputSchema: { properties: { account_id: {} } } }]));
   const direct = status({ tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" }, ...tools } });
   assert.equal(inspectStatus(direct, { requireDirectActions: true }).authenticated_catalog, "passed");
@@ -100,10 +100,38 @@ test("direct acceptance rejects legacy-only catalogs and plan/confirmation input
 
 
 test("direct-only acceptance refuses an advertised plan/apply protocol", () => {
-  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action"];
+  const names = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action", "deploy_custom_app", "connect_apps"];
   const tools = Object.fromEntries(names.map((name) => [name, { name, inputSchema: { properties: { account_id: {} } } }]));
   for (const name of ["plan_install", "plan_platform_action", "apply_plan"]) {
     const result = status({ tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" }, ...tools, [name]: { name } } });
     assert.throws(() => inspectStatus(result, { requireDirectActions: true }), /Removed plan\/apply tools are still advertised/);
   }
+});
+
+
+test("Custom Apps acceptance requires discovery reads and both direct actions", () => {
+  assert.throws(() => inspectStatus(status(), { requireCustomApps: true }), /Custom Apps tools not advertised/);
+  const names = ["list_github_connections", "list_github_repositories", "list_app_runtimes", "deploy_custom_app", "list_canvas_connections", "connect_apps"];
+  const tools = Object.fromEntries(names.map((name) => [name, { name, inputSchema: { properties: { account_id: {} } } }]));
+  const custom = status({ tools: { whoami: { name: "whoami" }, list_devices: { name: "list_devices" }, ...tools } });
+  assert.equal(inspectStatus(custom, { requireCustomApps: true }).authenticated_catalog, "passed");
+  for (const name of names) {
+    const saved = custom.data[0].tools[name];
+    delete custom.data[0].tools[name];
+    assert.throws(() => inspectStatus(custom, { requireCustomApps: true }), /Custom Apps tools not advertised/);
+    custom.data[0].tools[name] = saved;
+  }
+  for (const name of ["deploy_custom_app", "connect_apps"]) {
+    tools[name].inputSchema.properties.confirm = {};
+    assert.throws(() => inspectStatus(custom, { requireCustomApps: true }), /without a plan or confirmation/);
+    delete tools[name].inputSchema.properties.confirm;
+  }
+});
+
+test("native discovery forwards the Custom Apps acceptance requirement", async () => {
+  const host = fakeHost((child, message) => child.stdout.write(`${JSON.stringify({
+    id: message.id, result: message.method === "initialize" ? {} : status(),
+  })}\n`));
+  await assert.rejects(discover({ launch: host.launch, requireCustomApps: true }), /Custom Apps tools not advertised/);
+  assert.equal(host.child.killed, true);
 });
