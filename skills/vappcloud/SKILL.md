@@ -9,9 +9,14 @@ Read the canonical [vAppCloud agent reference](../../references/vappcloud-agent-
 before using this skill. It defines the official MCP boundary, authentication,
 read workflow, and write-safety rules.
 
-Use only the `vappcloud-api` MCP tools supplied by the official Streamable HTTP
-server. Discover its current tools instead of assuming that an older catalog is
-complete.
+For remote platform operations, use only the `vappcloud-api` MCP tools supplied
+by the official Streamable HTTP server. Discover its current tools instead of
+assuming that an older catalog is complete.
+
+For local macOS troubleshooting, you MUST follow the reference's
+[required CLI-first workflow](../../references/vappcloud-agent-reference.md#required-local-macos-troubleshooting-order)
+before native UI or browser inspection. A locked screen does not block the
+CLI/MCP diagnostic workflow. This requirement does not broaden write permissions.
 
 1. Start with `whoami`, then select the narrowest advertised inventory read such
    as `list_apps`, `list_devices`, `list_cloud_providers`,
