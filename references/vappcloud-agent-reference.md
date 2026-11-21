@@ -269,3 +269,33 @@ packages.
 
 Ready images are device-local. Reuse on the same host is supported; another
 host must run its own image build from the same immutable context.
+
+### AI Studio default-guest presets
+
+The minimal Ubuntu Desktop live template remains GUI-only. AI Studio may instead
+import one of these credential-free contexts from an immutable, reviewed commit
+of `https://github.com/vappcloud/ai-agent-toolkit.git`:
+
+| Context path | Bundled commands |
+| --- | --- |
+| `vmm-images/ubuntu-ai-codex` | Codex 0.164.0 |
+| `vmm-images/ubuntu-ai-claude` | Claude Code 2.1.311 |
+| `vmm-images/ubuntu-ai-both` | Both |
+
+Each context uses `ubuntu-vapp-desktop-live`, preserving the default OS-switch
+live/data layout. Select the device's native `aarch64` or `x86_64` build
+architecture; the context does not hardcode an architecture. Import all four
+context files and explicitly acknowledge shell provisioning. Public repository
+import requires no GitHub provider connection. Never substitute a moving branch
+for the reviewed commit or accept a user-supplied installer URL.
+
+Node 22.23.5 is installed from official per-architecture SHA256-pinned archives.
+The checked-in npm lockfile pins package versions and artifact integrity for both
+Linux architectures. Installation disables npm lifecycle scripts; Claude links
+directly to its locked native platform package. The build executes each selected
+command's `--version`, failing if an optional native dependency is unavailable.
+Commands are system-installed under `/usr/local/bin`, backed by `/opt/vapp/ai-tools`;
+`/etc/vapp/ai-workstation-versions` records the installed versions. No provider
+login or user HOME is included. End users authenticate after boot; retained HOME
+and logins are VMM-scoped, not an isolation boundary between projects or users.
+These presets are separate from the older ARM64 secondary-workstation workflow.
