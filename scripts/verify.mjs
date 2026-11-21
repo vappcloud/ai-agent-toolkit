@@ -88,6 +88,7 @@ try {
   rmSync(verificationRoot, { recursive: true, force: true });
 }
 
+execFileSync(process.execPath, ["--test", "test/ai-image-presets.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/codex-marketplace.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/codex-setup.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--check", "scripts/accept-mcp.mjs"], { stdio: "inherit" });
