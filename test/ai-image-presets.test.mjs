@@ -33,6 +33,10 @@ for (const [preset, dependencies] of Object.entries(selections)) {
     const script = readFileSync(`${root}/scripts/install-ai-agents.sh`, 'utf8');
     execFileSync('sh', ['-n', `${root}/scripts/install-ai-agents.sh`]);
     assert.match(script, /sha256sum --check --status/);
+    assert.match(script, /dpkg --print-architecture/);
+    assert.doesNotMatch(script, /uname|TARGET_ARCH/);
+    assert.match(script, /--no-same-owner/);
+    assert.match(script, /umask 022/);
     assert.match(script, /npm ci/);
     assert.match(script, /--ignore-scripts/);
     assert.match(script, /Unsupported AI image architecture/);

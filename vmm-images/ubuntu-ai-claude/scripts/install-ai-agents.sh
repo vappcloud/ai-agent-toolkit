@@ -1,8 +1,9 @@
 #!/bin/sh
 # Reviewed image inputs only; no provider login, user HOME, or login material.
 set -eu
+umask 022
 NODE_VERSION=22.23.5
-case "${TARGET_ARCH:-$(uname -m)}" in
+case "$(dpkg --print-architecture)" in
   aarch64|arm64) node_arch=arm64; node_sha=2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09 ;;
   x86_64|amd64) node_arch=x64; node_sha=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8 ;;
   *) echo "Unsupported AI image architecture" >&2; exit 1 ;;
@@ -12,7 +13,7 @@ trap 'rm -rf "$work_dir"' EXIT HUP INT TERM
 archive="node-v${NODE_VERSION}-linux-${node_arch}.tar.xz"
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2   "https://nodejs.org/dist/v${NODE_VERSION}/${archive}" -o "$work_dir/node.tar.xz"
 printf '%s  %s\n' "$node_sha" "$work_dir/node.tar.xz" | sha256sum --check --status
-tar -xJf "$work_dir/node.tar.xz" -C /usr/local --strip-components=1
+tar -xJf "$work_dir/node.tar.xz" -C /usr/local --strip-components=1 --no-same-owner
 export PATH=/usr/local/bin:/usr/bin:/bin
 install -d -m 0755 /opt/vapp/ai-tools
 test -s /opt/vapp/ai-tools/package.json
