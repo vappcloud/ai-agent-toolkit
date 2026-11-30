@@ -14,6 +14,9 @@ than duplicating them between skill files.
 - Public outputs: official API MCP tools, resources, prompts, and results.
 - Never add cloud credentials, private repository names, undocumented API
   endpoints, arbitrary shell execution, or arbitrary extension operations.
+- The only executable integration is `scripts/mcp-headers.mjs`, the MCP
+  `headersHelper`: one fixed `vappctl auth mcp-headers` call whose output is
+  passed to the host and never stored, logged, or shown.
 - Writes must use only tools advertised by the official API MCP, satisfy its
   authorization and validation schema, and be followed by a matching read.
 

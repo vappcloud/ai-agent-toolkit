@@ -4,8 +4,11 @@ This public marketplace plugin connects Codex and Claude Code to the official
 vAppCloud API MCP. It provides shared skills for account, registered-device,
 diagnostic, resource, prompt, and supported administrative workflows.
 
-The plugin contains no local MCP server, `vappctl` adapter, credentials,
-arbitrary shell tool, or private product implementation.
+The plugin contains no local MCP server, credentials, arbitrary shell tool, or
+private product implementation. Its one executable piece is
+`scripts/mcp-headers.mjs`, a sign-in helper that asks the installed vAppCloud
+desktop app for a short-lived MCP header through a fixed `vappctl auth
+mcp-headers` call. It stores and logs nothing.
 
 The official MCP operates the remote platform. Starting the desktop app and
 enabling its host route are intentionally local operations: the remote MCP must
@@ -19,6 +22,15 @@ The package registers one server:
 
 Authentication is managed by the agent client. Never put bearer tokens in this
 repository, plugin configuration, or chat messages.
+
+On Claude Code the server also declares a `headersHelper`. When the vAppCloud
+desktop app is installed and signed in, the helper obtains a five-minute MCP
+access token from that session and the server connects with no browser step.
+The desktop session's own tokens never leave the app. The helper requests read
+plus every non-administrative change scope; set `VAPPCLOUD_MCP_SCOPES` (for
+example `vapp:read`) to narrow it. Without a signed-in desktop app, or with a
+desktop app older than the `auth mcp-headers` command, the helper returns no
+header and the client-managed browser sign-in below applies unchanged.
 
 ## Install
 
@@ -41,10 +53,11 @@ Restart the client after installation or upgrade if it does not list
 host-managed sign-in flow, then call `whoami` and an advertised inventory read
 such as `list_apps`.
 
-Claude Code shows no sign-in popup. Type `/mcp`, select `vappcloud-api`, choose
+With a signed-in desktop app nothing more is needed. Otherwise Claude Code
+shows no sign-in popup: type `/mcp`, select `vappcloud-api`, choose
 the authenticate action, and approve the request in the browser. Until then the
-server is listed as needing authentication and its tools are absent. This is the
-only manual step; the agent resumes the task once sign-in completes.
+server is listed as needing authentication and its tools are absent. The agent
+resumes the task once sign-in completes.
 
 If skills load but tools are missing, check authentication before reinstalling:
 

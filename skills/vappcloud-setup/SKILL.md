@@ -17,7 +17,9 @@ before setup.
    sign-in flow and follow the reference's
    [sign-in procedure](../../references/vappcloud-agent-reference.md#sign-in).
    Never ask the user to paste a bearer token into chat or plugin
-   files. On Claude Code, no popup appears and the agent cannot start the flow:
+   files. On Claude Code a signed-in vAppCloud desktop app signs the server in
+   by itself; check `vappctl auth status` first. Without it, no popup appears
+   and the agent cannot start the browser flow:
    tell the user to type `/mcp`, select `vappcloud-api`, and authenticate in the
    browser, then continue with step 3 as soon as they confirm, without asking
    again and without a new session. On Codex, start the supported flow with
