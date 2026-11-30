@@ -3,6 +3,7 @@
     "vappcloud-api": {
       "type": "streamable-http",
       "url": "https://api.stage.4lock.dev/mcp",
+      "headersHelper": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/mcp-headers.mjs\"",
       "enabled": true,
       "default_tools_approval_mode": "prompt"
     }

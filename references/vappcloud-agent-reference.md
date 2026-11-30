@@ -26,9 +26,22 @@ lead to token handling inside the skill.
 
 ### Sign-in
 
-Sign-in is the one step the agent cannot perform: the host starts the browser
-flow only when the user asks for it, and it shows no popup of its own. Do
-everything else without the user and keep the request to that single action.
+On Claude Code the plugin's `headersHelper` signs in from the vAppCloud desktop
+app when it is installed and signed in: `vappctl auth mcp-headers` returns a
+five-minute MCP header and no user action is needed. The header is renewed by
+the host on reconnect or after a rejected call. Never run that command yourself
+to read, print, or relay the header.
+
+When the tools are still missing, check the desktop session before asking for a
+browser sign-in: run the bundled `vappctl auth status`. An `active` status with
+missing tools means the desktop app or the API predates desktop-session
+sign-in; any other status means the user should sign in to the desktop app
+(`vappctl login`) or use the host flow below. After either, ask for a reconnect
+of `vappcloud-api`.
+
+Browser sign-in is the one step the agent cannot perform: the host starts it
+only when the user asks, and it shows no popup of its own. Do everything else
+without the user and keep the request to that single action.
 
 1. Treat missing `vappcloud-api` tools, or a host note that the server requires
    authentication, as "sign-in pending". It is not an installation failure. Do
