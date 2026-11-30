@@ -14,8 +14,13 @@ before setup.
    `node scripts/accept-codex.mjs` from the plugin root to inspect the host's
    actual MCP discovery status without reading credentials.
 2. If the host reports that authentication is required, use its client-managed
-   sign-in flow. Never ask the user to paste a bearer token into chat or plugin
-   files. On Codex, start the supported flow with
+   sign-in flow and follow the reference's
+   [sign-in procedure](../../references/vappcloud-agent-reference.md#sign-in).
+   Never ask the user to paste a bearer token into chat or plugin
+   files. On Claude Code, no popup appears and the agent cannot start the flow:
+   tell the user to type `/mcp`, select `vappcloud-api`, and authenticate in the
+   browser, then continue with step 3 as soon as they confirm, without asking
+   again and without a new session. On Codex, start the supported flow with
    `codex mcp login vappcloud-api --scopes openid,profile,email,vapp:read`
    (or run `npm run setup:codex` from the plugin root). Let the user complete
    sign-in and consent in the browser, then retry discovery and the live reads.

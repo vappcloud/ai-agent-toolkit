@@ -36,9 +36,15 @@ Claude Code:
 /plugin install ai-agent-toolkit@vappcloud
 ```
 
-Restart the client after installation or upgrade. Confirm that `vappcloud-api`
-is discovered, complete the host-managed sign-in flow when prompted, then call
-`whoami` and an advertised inventory read such as `list_apps`.
+Restart the client after installation or upgrade if it does not list
+`vappcloud-api`. Confirm that the server is discovered, complete the
+host-managed sign-in flow, then call `whoami` and an advertised inventory read
+such as `list_apps`.
+
+Claude Code shows no sign-in popup. Type `/mcp`, select `vappcloud-api`, choose
+the authenticate action, and approve the request in the browser. Until then the
+server is listed as needing authentication and its tools are absent. This is the
+only manual step; the agent resumes the task once sign-in completes.
 
 If skills load but tools are missing, check authentication before reinstalling:
 

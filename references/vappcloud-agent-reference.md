@@ -24,6 +24,31 @@ The packaged endpoint is the staging API MCP at
 An authentication failure should surface the host's sign-in action; it must not
 lead to token handling inside the skill.
 
+### Sign-in
+
+Sign-in is the one step the agent cannot perform: the host starts the browser
+flow only when the user asks for it, and it shows no popup of its own. Do
+everything else without the user and keep the request to that single action.
+
+1. Treat missing `vappcloud-api` tools, or a host note that the server requires
+   authentication, as "sign-in pending". It is not an installation failure. Do
+   not reinstall the plugin, and do not ask for a restart or a new session while
+   the host lists the server.
+2. Tell the user the exact action for their host, once, in the same reply that
+   reports the status:
+   - Claude Code: type `/mcp`, select `vappcloud-api`, choose the
+     authenticate action, and approve the request in the browser.
+   - Codex: `codex mcp login vappcloud-api --scopes openid,profile,email,vapp:read`
+     plus only the capability scopes the task needs.
+3. Never ask for a token, authorization code, or callback URL, and never try
+   another route to the API while sign-in is pending.
+4. When the user reports that sign-in is done, continue the original task
+   immediately: call `whoami`, then the narrowest inventory read, then the
+   requested work. Do not ask for a second go-ahead.
+5. If the tools are still missing after sign-in, check the host's server status
+   before anything else. Ask for a reconnect of `vappcloud-api`, and for a new
+   session only when the host does not list the server at all.
+
 ## Desktop and VPN boundary
 
 The official MCP controls remote vAppCloud resources. It does not start the
