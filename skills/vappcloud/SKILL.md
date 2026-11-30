@@ -18,6 +18,11 @@ For local macOS troubleshooting, you MUST follow the reference's
 before native UI or browser inspection. A locked screen does not block the
 CLI/MCP diagnostic workflow. This requirement does not broaden write permissions.
 
+0. If the `vappcloud-api` tools are missing or the host reports that the server
+   requires authentication, follow the reference's
+   [sign-in procedure](../../references/vappcloud-agent-reference.md#sign-in):
+   give the user the one host action, then resume this task on their
+   confirmation without a new session or a second go-ahead.
 1. Start with `whoami`, then select the narrowest advertised inventory read such
    as `list_apps`, `list_devices`, `list_cloud_providers`,
    `list_network_resources`, `list_iam_resources`, or `list_domains`.
