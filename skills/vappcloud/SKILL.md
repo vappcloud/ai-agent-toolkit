@@ -32,7 +32,8 @@ CLI/MCP diagnostic workflow. This requirement does not broaden write permissions
 4. Use server-provided resources and prompts when they materially improve the
    workflow; do not call private endpoints or synthesize arbitrary HTTP calls.
 5. Inspect the target and act within the user's request using the matching direct
-   tool: `install_app`, `app_action`, `set_app_inputs`, `manage_volume`,
+   tool: `install_app`, `deploy_custom_app`, `app_action` (including
+   `rebind_source` and `rebuild`), `set_app_inputs`, `manage_volume`,
    `platform_action`, or `vmm_image_action`. An explicit task request authorizes
    its in-scope actions; do not ask for a separate plan approval. Report relevant
    effects and warnings without adding a confirmation round trip.

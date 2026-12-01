@@ -5,10 +5,12 @@ vAppCloud API MCP. It provides shared skills for account, registered-device,
 diagnostic, resource, prompt, and supported administrative workflows.
 
 The plugin contains no local MCP server, credentials, arbitrary shell tool, or
-private product implementation. Its one executable piece is
+private product implementation. Its one executable integration is
 `scripts/mcp-headers.mjs`, a sign-in helper that asks the installed vAppCloud
 desktop app for a short-lived MCP header through a fixed `vappctl auth
-mcp-headers` call. It stores and logs nothing.
+mcp-headers` call. It stores and logs nothing. `scripts/vappctl.mjs` only
+locates that CLI (`VAPPCTL`, then PATH, then the shipped install location) and
+prints how to put it on PATH; it never runs it.
 
 The official MCP operates the remote platform. Starting the desktop app and
 enabling its host route are intentionally local operations: the remote MCP must
@@ -92,7 +94,10 @@ Check live discovery with `npm run acceptance:codex -- --direct-actions`.
 ## Custom Apps and canvas
 
 Use the official GitHub connection and repository discovery tools, select a
-runtime from `list_app_runtimes`, and deploy with `deploy_custom_app`. Connect
+runtime from `list_app_runtimes`, pick a node pool from `list_node_pools`, and
+deploy with `deploy_custom_app`. Replicas are placed on pool members, never on a
+named VMM. Move an app to another repository, branch, or connection with
+`app_action` `rebind_source`, and rebuild its pinned commit with `rebuild`. Connect
 apps with `connect_apps` using binding IDs from `get_app_interface`, then verify
 the exact edges with `list_canvas_connections`. Database credentials can be wired
 server-side without exposing their values.

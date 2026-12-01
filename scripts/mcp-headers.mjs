@@ -10,10 +10,8 @@
 // When the desktop session is unavailable for any reason, print `{}` so the
 // host falls back to its own client-managed sign-in.
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { locateVappctl } from "./vappctl.mjs";
 
 // Every MCP change scope a signed-in user can hold without platform
 // administration. `vapp:runtimes.write` is left out: it needs a superadmin and
@@ -38,20 +36,6 @@ export function requestedScopes(env) {
   const scopes = override.length > 0 ? override : DEFAULT_SCOPES;
   if (!scopes.every((scope) => SCOPE_PATTERN.test(scope))) return null;
   return [...new Set(["vapp:read", ...scopes])];
-}
-
-export function vappctlCandidates(env, platform = process.platform) {
-  const name = platform === "win32" ? "vappctl.exe" : "vappctl";
-  const candidates = [];
-  if (env.VAPPCTL) candidates.push(env.VAPPCTL);
-  if (platform === "darwin") {
-    candidates.push("/Applications/vapp-agent.app/Contents/MacOS/vappctl");
-    candidates.push(join(homedir(), "Applications/vapp-agent.app/Contents/MacOS/vappctl"));
-  }
-  for (const dir of (env.PATH ?? "").split(delimiter).filter(Boolean)) {
-    candidates.push(join(dir, name));
-  }
-  return candidates;
 }
 
 // Only https MCP URLs are forwarded; anything else leaves the audience to the
@@ -90,9 +74,9 @@ function run(file, args) {
 export async function resolveHeaders(env = process.env) {
   const scopes = requestedScopes(env);
   if (!scopes) return {};
-  const vappctl = vappctlCandidates(env).find((candidate) => existsSync(candidate));
+  const vappctl = locateVappctl(env);
   if (!vappctl) return {};
-  const stdout = await run(vappctl, ["auth", "mcp-headers", "--scope", scopes.join(" "), ...audienceArgs(env)]);
+  const stdout = await run(vappctl.path, ["auth", "mcp-headers", "--scope", scopes.join(" "), ...audienceArgs(env)]);
   return (stdout && parseHeaders(stdout)) ?? {};
 }
 

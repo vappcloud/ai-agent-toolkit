@@ -33,7 +33,8 @@ the host on reconnect or after a rejected call. Never run that command yourself
 to read, print, or relay the header.
 
 When the tools are still missing, check the desktop session before asking for a
-browser sign-in: run the bundled `vappctl auth status`. An `active` status with
+browser sign-in: locate the CLI as described in [Locating vappctl](#locating-vappctl)
+and run `auth status` with that absolute path. An `active` status with
 missing tools means the desktop app or the API predates desktop-session
 sign-in; any other status means the user should sign in to the desktop app
 (`vappctl login`) or use the host flow below. After either, ask for a reconnect
@@ -62,6 +63,26 @@ without the user and keep the request to that single action.
    before anything else. Ask for a reconnect of `vappcloud-api`, and for a new
    session only when the host does not list the server at all.
 
+### Locating vappctl
+
+The desktop installer does not put `vappctl` on PATH everywhere, so never treat
+`command not found` as "not installed". Run `node scripts/vappctl.mjs` from the
+plugin root. It checks `VAPPCTL`, then PATH, then the shipped install locations,
+and prints `found`, the absolute `path`, `on_path`, and a `fix`. It never runs
+the CLI.
+
+| Host | Shipped location |
+|---|---|
+| macOS | `/Applications/vapp-agent.app/Contents/MacOS/vappctl` (or under `~/Applications`) |
+| Linux desktop package | `/usr/bin/vappctl` |
+| Linux native node or workstation | `/usr/local/bin/vappctl` |
+| Windows | not shipped by the desktop installer; only PATH or `VAPPCTL` |
+
+Use the returned absolute path for every local command. When `fix` is set, tell
+the user once how to put the CLI on PATH, then continue with the absolute path;
+a missing PATH entry is not a blocker. When nothing is found, report the `fix`
+and continue with the host sign-in flow; never download a substitute binary.
+
 ## Desktop and VPN boundary
 
 The official MCP controls remote vAppCloud resources. It does not start the
@@ -77,9 +98,8 @@ For local runtime, app delivery, VPN, and connectivity troubleshooting, you MUST
 use the signed installed app's bundled `vappctl` before native UI or browser
 inspection. This is required even when computer-use tools are available.
 
-1. Locate the installed bundle's CLI, normally
-   `/Applications/vapp-agent.app/Contents/MacOS/vappctl` or
-   `/Applications/VappCloud.app/Contents/MacOS/vappctl`. Use its `--help` to
+1. Locate the installed bundle's CLI with `node scripts/vappctl.mjs` (normally
+   `/Applications/vapp-agent.app/Contents/MacOS/vappctl`). Use its `--help` to
    confirm supported commands and flags; do not download or select an unrelated
    executable as a substitute.
 2. Collect bounded `version`, `status`, and `diag` results. For app failures,
@@ -144,7 +164,7 @@ revision checks, and the host's own policy still apply.
 | Marketplace installation | `install_app` |
 | Git-backed Custom App deployment | `deploy_custom_app` |
 | Canvas input/output wiring | `connect_apps` |
-| Restart, stop, rewire, scale | `app_action` |
+| Restart, stop, rewire, scale, rebind source, rebuild | `app_action` |
 | App inputs | `set_app_inputs` |
 | Storage lifecycle | `manage_volume` |
 | Providers, devices, VMMs, networking, IAM, domains | `platform_action` |
@@ -154,6 +174,31 @@ Each tool validates current state and performs its supported action in one call.
 It returns the result, checks, warnings, and read-back guidance. Discover its live
 schema instead of assuming an action or field exists. Never synthesize an arbitrary API call
 or bypass validation because a direct action was refused.
+
+Apps are placed on node pools, not VMMs. `install_app` and `deploy_custom_app`
+take an optional `node_pool_id` from `list_node_pools` (default: the account's
+only active pool), `replica_count` (1-10, default 1), and `placement_mode`
+(`same_device` or `distributed` across pool members). The platform chooses the
+member VMMs; a request never names one. Only a pool with placement enabled and
+not deleting is eligible. `install_app` attaches existing volumes only, and an
+app with volumes runs exactly one replica.
+
+`app_action` covers two GitHub Custom App source actions. Both require a
+settled app (`running`, `degraded`, `failed`, or `needs_attention`) and keep the
+app id, service address, canvas wiring, and volumes:
+
+- `rebind_source`: rebuild from another GitHub connection, repository, or
+  branch. Supply `github_connection_id` (from `list_github_connections`) and
+  optionally `repo` (`owner/name`) and `ref`; each defaults to the current
+  value. The connection must belong to the organization and see the
+  repository. A volume-backed app rebuilds in place; a stateless pool app rolls
+  out a new configuration generation, and rollback across a connection change
+  is refused.
+- `rebuild`: re-clone the pinned commit and rebuild every replica, for example
+  after a lost image. One rebuild per app runs at a time, at most once every 10
+  minutes (shared with automatic missing-image rebuilds). The app restarts; the
+  result carries an `application.rebuild` operation id, and a failure is
+  recorded in the app's status reason.
 
 The expanded platform workflows are:
 
@@ -244,11 +289,16 @@ GitHub tokens or substitute platform REST calls when a tool is unavailable.
    bind the build template; do not invent them or reuse stale pins after a
    rejected revision check. Supply `app_type`, optional `version`, and any
    install/build/start command overrides using the advertised schema.
-3. Read `list_devices` and `list_vmms` and confirm fresh, running placement on
-   the intended workload device. `cpu_count` and `memory_mb` describe Custom App
-   resources; do not substitute a marketplace resource profile. Preserve existing
-   apps and volumes unless the user requested changing them. A managed rendezvous
-   host is networking infrastructure, not a workload placement target.
+3. Call `list_node_pools` and select the target pool by `node_pool_id`; omit it
+   only when the account has exactly one eligible pool. Confirm with
+   `list_vmms` that the pool's `member_vmm_ids` are running. Choose
+   `replica_count`, `placement_mode`, and optional `load_balancing_policy`
+   (`round_robin` or `connection_persistence`). The platform places replicas on
+   pool members; never pass a VMM or device as placement. `cpu_count` and
+   `memory_mb` describe Custom App resources; do not substitute a marketplace
+   resource profile. Preserve existing apps and volumes unless the user
+   requested changing them. A managed rendezvous host is networking
+   infrastructure, not a workload placement target.
 4. Define the app's portable `interface_manifest` with
    `schema_version: "vapp.interface/v1"` and an `interface` object containing
    `allow_dynamic_inputs`, `inputs`, and `outputs`. Inputs declare stable field
@@ -257,11 +307,14 @@ GitHub tokens or substitute platform REST calls when a tool is unavailable.
    `service_dns` or `service_port`. Put secret values only in the authorized input
    values, never in manifest defaults, documentation, or output. Declare every
    required downstream input before deployment.
-5. Call `deploy_custom_app` with the repository, runtime pins, placement, inputs,
-   and resource settings. A dispatched result is pending: use `list_apps`,
+5. Call `deploy_custom_app` with the repository, runtime pins, node pool and
+   replica settings, inputs, and resource settings. A dispatched result is pending: use `list_apps`,
    `get_resource`, and `diagnose_app` to follow actual running/delivered readiness.
    Read back an ambiguous response before retrying a create. Use lifecycle logs
-   to diagnose a failure; do not repair platform records directly.
+   to diagnose a failure; do not repair platform records directly. To move an
+   existing app to another repository, branch, or GitHub connection, use
+   `app_action` `rebind_source` instead of deploying a second app; to rebuild
+   the same pinned commit, use `app_action` `rebuild`.
 6. Read `get_app_interface` for both apps and `list_canvas_connections` for the
    account. Use the returned immutable `output_id` and `input_id` binding IDs in
    `connect_apps` with the source and target app IDs. Display keys are not binding

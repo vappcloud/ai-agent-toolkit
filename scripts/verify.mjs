@@ -76,7 +76,7 @@ try {
     env: { ...process.env, npm_config_cache: join(verificationRoot, "npm-cache") },
   }));
   const packedFiles = new Set(packed[0].files.map(({ path }) => path));
-  for (const required of [reference, "skills/vappcloud/SKILL.md", "skills/vappcloud-setup/SKILL.md", "scripts/accept-codex.mjs", "scripts/mcp-headers.mjs",
+  for (const required of [reference, "skills/vappcloud/SKILL.md", "skills/vappcloud-setup/SKILL.md", "scripts/accept-codex.mjs", "scripts/mcp-headers.mjs", "scripts/vappctl.mjs",
     "vmm-images/codex-claude-arm64/image.toml", "vmm-images/codex-claude-arm64/scripts/install-ai-agents.sh"]) {
     if (!packedFiles.has(required)) throw new Error(`npm package omits ${required}`);
   }
@@ -91,7 +91,14 @@ try {
 execFileSync(process.execPath, ["--test", "test/codex-marketplace.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/codex-setup.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--test", "test/mcp-headers.test.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["--test", "test/vappctl.test.mjs"], { stdio: "inherit" });
 execFileSync(process.execPath, ["--check", "scripts/mcp-headers.mjs"], { stdio: "inherit" });
+execFileSync(process.execPath, ["--check", "scripts/vappctl.mjs"], { stdio: "inherit" });
+if (agentGuidance.includes("VappCloud.app")) throw new Error("nonexistent VappCloud.app bundle is documented");
+if (!agentGuidance.includes("scripts/vappctl.mjs")) throw new Error("vappctl locator guidance is absent");
+for (const term of ["list_node_pools", "node_pool_id", "rebind_source", "`rebuild`"]) {
+  if (!readFileSync(reference, "utf8").includes(term)) throw new Error(`reference omits ${term}`);
+}
 const helper = JSON.parse(readFileSync(".mcp.json", "utf8")).mcpServers["vappcloud-api"].headersHelper;
 if (helper !== 'node "${CLAUDE_PLUGIN_ROOT}/scripts/mcp-headers.mjs"') throw new Error("unexpected MCP headersHelper command");
 execFileSync(process.execPath, ["--check", "scripts/accept-mcp.mjs"], { stdio: "inherit" });
