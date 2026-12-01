@@ -16,7 +16,8 @@ than duplicating them between skill files.
   endpoints, arbitrary shell execution, or arbitrary extension operations.
 - The only executable integration is `scripts/mcp-headers.mjs`, the MCP
   `headersHelper`: one fixed `vappctl auth mcp-headers` call whose output is
-  passed to the host and never stored, logged, or shown.
+  passed to the host and never stored, logged, or shown. `scripts/vappctl.mjs`
+  only locates that CLI for the skills and the helper; it never executes it.
 - Writes must use only tools advertised by the official API MCP, satisfy its
   authorization and validation schema, and be followed by a matching read.
 

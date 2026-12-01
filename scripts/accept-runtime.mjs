@@ -1,21 +1,21 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-
-const candidates = [
-  process.env.VAPPCTL,
-  "/Applications/vapp-agent.app/Contents/MacOS/vappctl",
-  "/Applications/VappCloud.app/Contents/MacOS/vappctl",
-].filter(Boolean);
-const vappctl = candidates.find((candidate) => existsSync(candidate));
+import { realpathSync } from "node:fs";
+import { fixFor, locateVappctl } from "./vappctl.mjs";
 
 if (process.platform !== "darwin") {
   throw new Error("runtime acceptance currently requires macOS");
 }
-if (!vappctl) {
-  throw new Error("installed vAppCloud vappctl not found; set VAPPCTL to its absolute path");
+const found = locateVappctl();
+if (!found) {
+  throw new Error(fixFor(null));
 }
-
-const appBundle = vappctl.slice(0, vappctl.indexOf("/Contents/MacOS/"));
+// A PATH link resolves to the signed bundle that owns the CLI.
+const vappctl = realpathSync(found.path);
+const bundleMarker = vappctl.indexOf(".app/Contents/MacOS/");
+if (bundleMarker < 0) {
+  throw new Error(`${found.path} is not inside the vAppCloud desktop app bundle; set VAPPCTL to its bundled vappctl`);
+}
+const appBundle = vappctl.slice(0, bundleMarker + ".app".length);
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const run = (args) => execFileSync(vappctl, args, { encoding: "utf8", timeout: 30_000 }).trim();
 

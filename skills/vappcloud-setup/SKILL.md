@@ -18,7 +18,11 @@ before setup.
    [sign-in procedure](../../references/vappcloud-agent-reference.md#sign-in).
    Never ask the user to paste a bearer token into chat or plugin
    files. On Claude Code a signed-in vAppCloud desktop app signs the server in
-   by itself; check `vappctl auth status` first. Without it, no popup appears
+   by itself; check the desktop session first. Locate the CLI with
+   `node scripts/vappctl.mjs` from the plugin root (PATH, then the installed
+   app), run `auth status` with the returned absolute `path`, and relay its
+   `fix` text when it is set. Do not report "vappctl not found" while the
+   locator finds the installed app. Without a desktop session, no popup appears
    and the agent cannot start the browser flow:
    tell the user to type `/mcp`, select `vappcloud-api`, and authenticate in the
    browser, then continue with step 3 as soon as they confirm, without asking
