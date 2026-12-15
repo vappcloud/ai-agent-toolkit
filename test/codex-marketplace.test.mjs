@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,7 +16,11 @@ function codex(home, args) {
   }));
 }
 
-test("Codex CLI adds the shipped marketplace and installs its plugin from a clean home", async (t) => {
+const codexMissing = spawnSync("codex", ["--version"], { stdio: "ignore" }).error?.code === "ENOENT";
+
+test("Codex CLI adds the shipped marketplace and installs its plugin from a clean home", {
+  skip: codexMissing && "Codex CLI is absent from PATH",
+}, async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "ai-agent-toolkit-codex-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
 

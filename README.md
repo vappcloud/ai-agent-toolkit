@@ -61,7 +61,12 @@ the authenticate action, and approve the request in the browser. Until then the
 server is listed as needing authentication and its tools are absent. The agent
 resumes the task once sign-in completes.
 
-If skills load but tools are missing, check authentication before reinstalling:
+If tools are missing in Claude Code, check the interactive `/mcp` status before
+reinstalling. The source checkout also declares `vappcloud-api` in its own
+`.mcp.json`. Inside that checkout, verify which server entry the session is
+using. A plugin entry and a project entry can have separate sign-in state.
+
+From a checkout, Codex users can start and verify browser sign-in with:
 
 ```bash
 npm run setup:codex
@@ -124,8 +129,10 @@ for the complete workflow and verification requirements.
 task verify
 ```
 
-This validates the marketplace manifests, performs a clean Codex marketplace
-installation, and verifies that only the official remote MCP is registered.
+This validates the marketplace manifests and verifies that only the official
+remote MCP is registered. It also tests clean installation when the Codex CLI
+is on PATH. The shared package checks run with `npm test` on a Claude Code-only
+machine.
 
 ## macOS end-to-end acceptance
 
