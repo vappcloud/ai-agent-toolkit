@@ -87,10 +87,59 @@ and continue with the host sign-in flow; never download a substitute binary.
 
 The official MCP controls remote vAppCloud resources. It does not start the
 desktop app or modify VPN routes on the AI client's host. Those operations are
-owned by the signed local app and its bundled `vappctl`. For release acceptance
-on macOS, run `task marketplace:acceptance` from this repository; it waits for
-managed onboarding before enabling the local VPN and then leaves it enabled for
-MCP use. Do not add a remote MCP write that changes the client's local routes.
+owned by the signed local app and its bundled `vappctl`. Install the macOS
+package for your channel and CPU architecture from your team's release channel.
+If macOS rejects the package or the app reports a VPN helper installation
+failure, record the exact message and check the package with the release owner.
+The route helper installs through the signed desktop app.
+
+Confirm the intended organization and account in the console and the active
+identity with MCP `whoami`. Before enrolling a device, inspect the target
+account with `list_network_resources` and its readiness view. If required pools
+are missing, use the [networking setup](#networking-setup) workflow with an
+authorized account admin. Check the human sign-in status and device enrollment
+independently in Settings. A working VPN can persist after human sign-out.
+
+From a source checkout, `task marketplace:acceptance` runs the macOS release
+acceptance suite, including Codex sign-in. An installed plugin user can verify
+the connection in their own client with `whoami`, then verify the device with
+`list_devices` and the local VPN with `vappctl vpn doctor`.
+
+## Choose a deployment surface
+
+| Task | Where to start |
+| --- | --- |
+| Install a catalog or Git-backed Custom App in an account | Official MCP `install_app` or `deploy_custom_app`, or the corresponding console workflow |
+| Build or run an existing Compose project on a Mac | Installed desktop app and local `vappctl compose` |
+| Inspect a locally started Compose workload | Local `vappctl compose ps --all` and `vappctl compose logs --tail 100 <service>` |
+| Inspect a platform app or its logs | Official MCP `list_apps`, `diagnose_app`, and `get_logs` |
+| Configure public or mesh exposure for a platform app | Check the console and the advertised MCP tools for the selected account |
+
+`deploy_custom_app` uses a Git repository and a supported runtime template.
+Compose workloads started locally can be absent from `list_apps`. Verify them
+against the local device.
+
+### Check a local Compose project before starting
+
+1. Check `vappctl compose --help` on the installed version. Confirm that the
+   Linux container images support the guest's architecture. Review the build
+   context and exclude generated output, dependencies, and secret files with
+   `.dockerignore`.
+2. Identify every path that needs persistent storage, including volumes
+   declared by base images. Confirm that the installed runtime supports the
+   required volume attachment before starting a database.
+3. Confirm how services resolve one another and how clients reach the stack.
+   Desktop containers have separate loopback interfaces. Compose `ports`
+   can describe service VIP routing. Verify a host binding with `vappctl port`
+   before relying on `localhost`, and verify public exposure independently.
+4. Check `entrypoint`, `command`, and health checks against the installed
+   version. If a check executes a utility inside the image, that image needs
+   to contain the utility.
+5. Run `vappctl compose build` for a project with local build definitions.
+   For slow builds or pulls, compare recent progress and VM network activity
+   before treating the operation as stalled. Capture the final error and
+   `vappctl diag` if it fails. Verify the result with `vappctl compose ps`,
+   service logs, and an application-level request.
 
 ## Required local macOS troubleshooting order
 

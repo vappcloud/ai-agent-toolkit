@@ -13,6 +13,10 @@ For remote platform operations, use only the `vappcloud-api` MCP tools supplied
 by the official Streamable HTTP server. Discover its current tools instead of
 assuming that an older catalog is complete.
 
+For an existing application, use the reference's
+[deployment surface guide](../../references/vappcloud-agent-reference.md#choose-a-deployment-surface)
+to identify which workflow supports the app and check local Compose prerequisites.
+
 For local macOS troubleshooting, you MUST follow the reference's
 [required CLI-first workflow](../../references/vappcloud-agent-reference.md#required-local-macos-troubleshooting-order)
 before native UI or browser inspection. A locked screen does not block the
