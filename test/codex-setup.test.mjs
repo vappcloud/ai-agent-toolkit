@@ -71,6 +71,23 @@ test("host errors and timeouts fail acceptance and clean up the process", async 
 });
 
 
+test("upgrade discovery checks both status tools, actions and rollout constraints", () => {
+  const properties = {
+    action: { enum: ["device_apply_update", "device_retry_update", "vmm_update_release"] },
+    expected_release: {}, expected_image_id: {}, affected_pool_ids: {},
+  };
+  const catalog = status();
+  const tools = catalog.data[0].tools;
+  tools.platform_action = { name: "platform_action", inputSchema: { properties } };
+  const inspect = () => inspectStatus(catalog, { requireUpgrades: true });
+  assert.throws(inspect, /get_device_update.*get_vmm_upgrade/);
+  for (const name of ["get_device_update", "get_vmm_upgrade"]) tools[name] = { name };
+  assert.equal(inspect().authenticated_catalog, "passed");
+  delete properties.affected_pool_ids;
+  properties.action.enum.pop();
+  assert.throws(inspect, /vmm_update_release.*affected_pool_ids/);
+});
+
 test("networking acceptance requires the live direct setup actions", () => {
   assert.throws(() => inspectStatus(status(), { requireNetworking: true }), /Networking setup actions not advertised/);
   const networking = status({ tools: {

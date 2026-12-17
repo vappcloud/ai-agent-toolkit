@@ -76,7 +76,10 @@ Run this from the plugin root. It starts Codex-managed browser sign-in with read
 scopes, then requires the live MCP catalog to include `whoami` and an inventory
 tool. Credentials stay with Codex. For lifecycle work, request only the additional
 capability scopes described in the setup skill. To check an existing connection
-without starting sign-in, run `npm run acceptance:codex`. For account networking
+without starting sign-in, run `npm run acceptance:codex`. To check support for
+[host and pool upgrades](references/vappcloud-agent-reference.md#host-and-pool-upgrades),
+run `npm run acceptance:codex -- --upgrades`. Discovery makes no changes and
+does not establish write permission or release availability. For account networking
 setup capabilities, run `npm run acceptance:codex -- --networking`; follow the
 [networking setup workflow](references/vappcloud-agent-reference.md#networking-setup)
 for authorized direct actions and live readiness checks.
