@@ -6,7 +6,7 @@ const serverName = "vappcloud-api";
 const directTools = ["install_app", "app_action", "set_app_inputs", "manage_volume", "platform_action", "vmm_image_action", "deploy_custom_app", "connect_apps"];
 const customAppTools = ["list_github_connections", "list_github_repositories", "list_app_runtimes", "deploy_custom_app", "list_canvas_connections", "connect_apps"];
 
-export function inspectStatus(result, { requireNetworking = false, requireDirectActions = false, requireCustomApps = false } = {}) {
+export function inspectStatus(result, { requireNetworking = false, requireUpgrades = false, requireDirectActions = false, requireCustomApps = false } = {}) {
   const server = result.data?.find((entry) => entry.name === serverName);
   if (!server) throw new Error("vappcloud-api is not registered. Install ai-agent-toolkit@vappcloud first.");
   if (server.authStatus === "notLoggedIn" || server.runtimeStatus === "authenticationRequired"
@@ -17,6 +17,17 @@ export function inspectStatus(result, { requireNetworking = false, requireDirect
   const names = Object.values(server.tools || {}).map((tool) => tool.name);
   if (!names.includes("whoami") || !names.some((name) => ["list_apps", "list_devices"].includes(name))) {
     throw new Error("vappcloud-api did not advertise whoami and an inventory read; setup has not passed.");
+  }
+  if (requireUpgrades) {
+    const platform = Object.values(server.tools || {}).find((tool) => tool.name === "platform_action");
+    const properties = platform?.inputSchema?.properties || {};
+    const actions = properties.action?.enum || [];
+    const missing = [
+      ...["get_device_update", "get_vmm_upgrade"].filter((name) => !names.includes(name)),
+      ...["device_apply_update", "device_retry_update", "vmm_update_release"].filter((action) => !actions.includes(action)),
+      ...["expected_release", "expected_image_id", "affected_pool_ids"].filter((field) => !properties[field]),
+    ];
+    if (missing.length) throw new Error(`Missing upgrade capabilities: ${missing.join(", ")}. Check the connected MCP version.`);
   }
   if (requireNetworking) {
     const platform = Object.values(server.tools || {}).find((tool) => tool.name === "platform_action");
@@ -63,7 +74,7 @@ export function inspectStatus(result, { requireNetworking = false, requireDirect
 
 // Use the client's supported app-server API. Codex owns OAuth credentials and
 // the MCP connection; this checker never reads tokens or calls platform HTTP.
-export async function discover({ launch = spawn, timeoutMs = 45_000, requireNetworking = false, requireDirectActions = false, requireCustomApps = false } = {}) {
+export async function discover({ launch = spawn, timeoutMs = 45_000, requireNetworking = false, requireUpgrades = false, requireDirectActions = false, requireCustomApps = false } = {}) {
   const child = launch("codex", ["app-server", "--stdio"], { stdio: ["pipe", "pipe", "ignore"] });
   const lines = createInterface({ input: child.stdout });
   const pending = new Map();
@@ -97,7 +108,7 @@ export async function discover({ launch = spawn, timeoutMs = 45_000, requireNetw
       capabilities: { experimentalApi: true },
     });
     child.stdin.write(`${JSON.stringify({ method: "initialized" })}\n`);
-    return inspectStatus(await request("mcpServerStatus/list", { serverName, detail: "full" }), { requireNetworking, requireDirectActions, requireCustomApps });
+    return inspectStatus(await request("mcpServerStatus/list", { serverName, detail: "full" }), { requireNetworking, requireUpgrades, requireDirectActions, requireCustomApps });
   } finally {
     clearTimeout(timer);
     lines.close();
@@ -107,14 +118,14 @@ export async function discover({ launch = spawn, timeoutMs = 45_000, requireNetw
 }
 
 export async function main(args = process.argv.slice(2)) {
-  if (args.some((arg) => !["--login", "--networking", "--direct-actions", "--custom-apps"].includes(arg))) throw new Error("Usage: node scripts/accept-codex.mjs [--login] [--networking] [--direct-actions] [--custom-apps]");
+  if (args.some((arg) => !["--login", "--networking", "--upgrades", "--direct-actions", "--custom-apps"].includes(arg))) throw new Error("Usage: node scripts/accept-codex.mjs [--login] [--networking] [--upgrades] [--direct-actions] [--custom-apps]");
   if (args.includes("--login")) {
     const login = spawnSync("codex", ["mcp", "login", serverName, "--scopes", "openid,profile,email,vapp:read"], {
       stdio: "inherit",
     });
     if (login.error || login.status !== 0) throw new Error("Codex-managed sign-in did not complete. Retry npm run setup:codex.");
   }
-  console.log(JSON.stringify(await discover({ requireNetworking: args.includes("--networking"), requireDirectActions: args.includes("--direct-actions"), requireCustomApps: args.includes("--custom-apps") }), null, 2));
+  console.log(JSON.stringify(await discover({ requireNetworking: args.includes("--networking"), requireUpgrades: args.includes("--upgrades"), requireDirectActions: args.includes("--direct-actions"), requireCustomApps: args.includes("--custom-apps") }), null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

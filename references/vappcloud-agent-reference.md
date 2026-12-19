@@ -291,6 +291,37 @@ observed), and verified (matching read shows the requested state). An ambiguous
 write response may have changed state: inspect the target before any retry, and
 retry only when the supported lifecycle establishes it is safe.
 
+## Host and pool upgrades
+
+Discover the live tools first. Check the account with `whoami`, then match
+`list_devices`, `list_vmms` and `list_node_pools` to the requested target.
+An update affects either the host agent or the shared guest image.
+
+- For a host, use `get_device_update` with `account_id` and `device_id`.
+  Check the installed and staged releases, platform and online state. A host
+  restart may interrupt every guest. With `vapp:devices.write`, use
+  `platform_action` with `device_apply_update` only when `can_upgrade` is
+  true, or `device_retry_update` only when `retry_available` is true.
+  Pass the device ID as `target_id` and the staged release as
+  `expected_release`. Check the installed release and workload health
+  after the device comes back online.
+- For a pool member, call `get_vmm_upgrade` with `account_id` and `vmm_id`.
+  Review the shared image, all following pools and their members. Only
+  proceed when the requested scope covers every affected pool and there
+  is no `blocked_reason`. Changes can replace VMMs, interrupt workloads
+  and incur charges. Preserve pins. With `vapp:vmms.write` and permission
+  to build images, use `platform_action` with `vmm_update_release`, the VMM
+  as `target_id`, `image_id` as `expected_image_id`, and the complete
+  `affected_pool_ids` list. The platform reuses the recipe against the
+  available release. An unchanged lock means there is no new revision.
+  This action cannot publish a missing release or upgrade a standalone VM.
+- Treat dispatch as pending. Follow the rollout with `get_vmm_upgrade`
+  using the stable `node_pool_id` instead of a replaced VMM ID. Check
+  the returned revision is sealed and members are ready, freshly running
+  on that revision, free of admission refusals and no longer disrupting
+  or drifted. Verify workload health and traffic separately. On uncertain
+  results, read current status before considering any retry.
+
 ## Networking setup
 
 First inspect `readiness`, `cidr_pools`, and `rendezvous` with
