@@ -63,6 +63,21 @@ without the user and keep the request to that single action.
    before anything else. Ask for a reconnect of `vappcloud-api`, and for a new
    session only when the host does not list the server at all.
 
+### In an AI Studio sandbox
+
+An AI Studio sandbox is a VM that vAppCloud creates for coding agents. It has no
+vAppCloud desktop app, so `vappctl` is not there and the desktop sign-in above
+does not apply.
+
+- **A task started from the console:** when the person gave the task vApp access,
+  the `vappcloud-api` server is signed in already with a token for this one task.
+  Never ask for a sign-in there: nobody can answer. If the tools are missing, the
+  task has no vApp access. Say this in the result and continue without the tools.
+- **A person who works in the VM:** they sign in themselves. There is no browser
+  in the VM. In Claude Code they type `/mcp`, choose `vappcloud-api`, open the
+  shown address in a browser on their own computer, and paste the final address
+  back into the Claude Code sign-in prompt, never into the chat.
+
 ### Locating vappctl
 
 The desktop installer does not put `vappctl` on PATH everywhere, so never treat
