@@ -8,7 +8,8 @@ The plugin contains no local MCP server, credentials, arbitrary shell tool, or
 private product implementation. Its one executable integration is
 `scripts/mcp-headers.mjs`, a sign-in helper that asks the installed vAppCloud
 desktop app for a short-lived MCP header through a fixed `vappctl auth
-mcp-headers` call. It stores and logs nothing. `scripts/vappctl.mjs` only
+mcp-headers` call, or reads the header file that its host names. It stores and
+logs nothing. `scripts/vappctl.mjs` only
 locates that CLI (`VAPPCTL`, then PATH, then the shipped install location) and
 prints how to put it on PATH; it never runs it.
 
@@ -33,6 +34,19 @@ plus every non-administrative change scope; set `VAPPCLOUD_MCP_SCOPES` (for
 example `vapp:read`) to narrow it. Without a signed-in desktop app, or with a
 desktop app older than the `auth mcp-headers` command, the helper returns no
 header and the client-managed browser sign-in below applies unchanged.
+
+A host can set two variables for Claude Code. You do not need them on your own
+computer.
+
+| Variable | Meaning | Default | Set by |
+|---|---|---|---|
+| `VAPPCLOUD_MCP_URL` | Address of the MCP server | `https://api.stage.4lock.dev/mcp` | The AI Studio sandbox, for a task started from the console |
+| `VAPPCLOUD_MCP_HEADERS_FILE` | Absolute path of a private file with `{"Authorization":"Bearer …"}` | Not set: the desktop session is used | The AI Studio sandbox, for a task started from the console |
+
+When `VAPPCLOUD_MCP_HEADERS_FILE` is set, the helper reads only this file. If the
+file is missing or wrong, the helper returns no header and does not ask the
+desktop app. Codex does not expand variables in a plugin file, so `mcp.json`
+keeps the plain address. A host sets another address for Codex with `--config`.
 
 ## Install
 
@@ -136,6 +150,10 @@ This validates the marketplace manifests and verifies that only the official
 remote MCP is registered. It also tests clean installation when the Codex CLI
 is on PATH. The shared package checks run with `npm test` on a Claude Code-only
 machine.
+
+Each change outside `test/` and `.github/` needs a new version in all five
+manifests, because installed plugins update only when the version changes. CI
+checks this with `node scripts/check-version.mjs origin/master`.
 
 ## macOS end-to-end acceptance
 

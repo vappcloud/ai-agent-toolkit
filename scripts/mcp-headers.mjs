@@ -6,10 +6,17 @@
 // without a browser sign-in. The desktop session's own tokens never leave the
 // app; this script never stores, logs, or prints anything but the header map.
 //
+// A host that already holds a header for one agent run (the vAppCloud AI Studio
+// sandbox) names a private file in VAPPCLOUD_MCP_HEADERS_FILE. Then that file is
+// the only source: a missing or bad file gives `{}` and vappctl never runs.
+// Claude Code hides variables that look like credentials from this script, so
+// the name holds none of TOKEN, SECRET, PASSWORD, KEY, AUTH.
+//
 // Contract with the host: print one JSON object of string headers and exit 0.
 // When the desktop session is unavailable for any reason, print `{}` so the
 // host falls back to its own client-managed sign-in.
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { locateVappctl } from "./vappctl.mjs";
 
@@ -71,7 +78,16 @@ function run(file, args) {
   });
 }
 
+function headersFromFile(file) {
+  try {
+    return parseHeaders(readFileSync(file, "utf8")) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 export async function resolveHeaders(env = process.env) {
+  if (env.VAPPCLOUD_MCP_HEADERS_FILE) return headersFromFile(env.VAPPCLOUD_MCP_HEADERS_FILE);
   const scopes = requestedScopes(env);
   if (!scopes) return {};
   const vappctl = locateVappctl(env);

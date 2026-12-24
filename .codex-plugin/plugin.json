@@ -1,6 +1,6 @@
 {
   "name": "ai-agent-toolkit",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Operate vAppCloud through its official API MCP.",
   "author": {
     "name": "vAppCloud",
@@ -10,7 +10,7 @@
   "license": "Apache-2.0",
   "keywords": ["vappcloud", "mcp", "api", "cloud"],
   "skills": "./skills/",
-  "mcpServers": "./.mcp.json",
+  "mcpServers": "./mcp.json",
   "interface": {
     "displayName": "vAppCloud",
     "shortDescription": "Use the official vAppCloud API MCP"

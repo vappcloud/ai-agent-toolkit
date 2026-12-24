@@ -69,7 +69,8 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   const installedRoot = installed.installedPath;
   const pluginManifest = JSON.parse(readFileSync(join(installedRoot, ".codex-plugin", "plugin.json"), "utf8"));
   assert.equal(pluginManifest.skills, "./skills/");
-  assert.equal(pluginManifest.mcpServers, "./.mcp.json");
+  // Codex does not expand variables, so it must read the file with the plain address.
+  assert.equal(pluginManifest.mcpServers, "./mcp.json");
   for (const skill of ["vappcloud", "vappcloud-setup"]) {
     const skillPath = join(installedRoot, "skills", skill, "SKILL.md");
     assert(existsSync(skillPath), `installed skill is missing: ${skill}`);
@@ -85,7 +86,7 @@ test("Codex CLI adds the shipped marketplace and installs its plugin from a clea
   assert.doesNotMatch(setupSkill, /request `openid,offline_access/);
   const mcp = JSON.parse(readFileSync(join(installedRoot, ".mcp.json"), "utf8"));
   assert.equal(mcp.mcpServers["vappcloud-api"].type, "streamable-http");
-  assert.equal(mcp.mcpServers["vappcloud-api"].url, "https://api.stage.4lock.dev/mcp");
+  assert.equal(mcp.mcpServers["vappcloud-api"].url, "${VAPPCLOUD_MCP_URL:-https://api.stage.4lock.dev/mcp}");
   assert.deepEqual(Object.keys(mcp.mcpServers), ["vappcloud-api"]);
   const portableMcp = JSON.parse(readFileSync(join(installedRoot, "mcp.json"), "utf8"));
   assert.deepEqual(Object.keys(portableMcp.mcpServers["vappcloud-api"]).sort(), ["type", "url"]);

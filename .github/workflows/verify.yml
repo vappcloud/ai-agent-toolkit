@@ -1,0 +1,21 @@
+name: verify
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install --global @openai/codex@0.164.0
+      - run: npm test
+      - if: github.event_name == 'pull_request'
+        env: { BASE_REF: '${{ github.base_ref }}' }
+        run: node scripts/check-version.mjs "origin/$BASE_REF"
